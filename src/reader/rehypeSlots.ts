@@ -19,6 +19,19 @@ function make(mode: 'tables' | 'cloud') {
         }
       }
       kids.splice(at, 0, { type: 'element', tagName: 'div', properties: { dataCloudSlot: 'true' }, children: [] });
+      // Cluster section: heatmap after the reading guide, scorecard after the summary table.
+      const sec = kids.findIndex((k) => k.tagName === 'h2' && textOf(k).includes('چهار شخصیت'));
+      if (sec >= 0) {
+        const slot = (kind: string): HNode => ({ type: 'element', tagName: 'div', properties: { dataCloudSlot: kind }, children: [] });
+        const table = kids.findIndex((k, i) => i > sec && k.tagName === 'table');
+        if (table >= 0) kids.splice(table + 1, 0, slot('performance'));
+        const first = kids.findIndex((k, i) => i > sec && k.tagName === 'h4');
+        if (first >= 0) {
+          let lead = first - 1;
+          while (lead > sec && kids[lead].type === 'text') lead--;
+          kids.splice(kids[lead].tagName === 'p' ? lead : first, 0, slot('heatmap'));
+        }
+      }
       return;
     }
     let heading = '';

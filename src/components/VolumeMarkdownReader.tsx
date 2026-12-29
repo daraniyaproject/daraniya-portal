@@ -20,7 +20,8 @@ import {
   RefreshCw,
   Sun,
 } from 'lucide-react';
-import type { ThemeMode, VolumeId } from '../data/types';
+import type { ResultsData, ThemeMode, VolumeId } from '../data/types';
+import { ClusterHeatmap, ClusterPerformance } from './vol4/ClusterInsights';
 import {
   ARTWORK_URLS,
   AUTHOR_SIGNATURE,
@@ -44,8 +45,13 @@ const REHYPE_BASE = [rehypePersianTypography];
 const REHYPE_VOL3 = [rehypeTableTitles, rehypePersianTypography];
 const REHYPE_VOL4 = [rehypeCloudSlot, rehypePersianTypography];
 
-function CloudSlot() {
-  return <>{useContext(CloudContext)}</>;
+function CloudSlot({ kind }: { kind: string }) {
+  const cloud = useContext(CloudContext);
+  if (kind === 'true') return <>{cloud}</>;
+  // The other clustering charts reuse the data handed to the cloud.
+  const results = isValidElement<{ data?: { results: ResultsData } | null }>(cloud) ? cloud.props.data?.results : null;
+  if (!results) return null;
+  return kind === 'heatmap' ? <ClusterHeatmap id="reader-cluster-heatmap" results={results} /> : <ClusterPerformance id="reader-cluster-performance" results={results} />;
 }
 
 function jumpToCloud() {
@@ -728,7 +734,7 @@ const MarkdownArticleBody = memo(function MarkdownArticleBody({
       <em className="italic text-slate-800 dark:text-slate-200">{children}</em>
     ),
       div: ({ node, children }) =>
-        (node as HNode | undefined)?.properties?.dataCloudSlot ? <CloudSlot /> : <div>{children}</div>,
+        (node as HNode | undefined)?.properties?.dataCloudSlot ? <CloudSlot kind={String((node as HNode).properties!.dataCloudSlot)} /> : <div>{children}</div>,
       a: ({ href, children }) => volumeId === 'vol4' && href?.includes('cursor.com/canvas/') ? (
         <a href="#reader-cluster-3d" onClick={(e) => { e.preventDefault(); jumpToCloud(); }} className="font-medium text-sky-700 dark:text-[#38BDF8] underline decoration-sky-500/40 underline-offset-4">
           {children}

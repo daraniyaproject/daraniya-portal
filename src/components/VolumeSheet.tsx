@@ -87,6 +87,11 @@ export function VolumeSheet({
         sublabel: `${data.results.meta.train.N.toLocaleString('fa-IR')} آموزش + ${data.results.meta.oos.N.toLocaleString('fa-IR')} آزمون OOS`,
       };
     }
+    if (volume.id === 'vol4' && idx === 1) {
+      // Strongest winner/loser centroid pair of the audited study.
+      const cos = data.results.analysis1_unsupervised.separate_winners_vs_losers?.centroid_max_cosine_sim;
+      if (cos?.length) return { ...item, value: Math.max(...cos).toFixed(3) };
+    }
     return item;
   });
 

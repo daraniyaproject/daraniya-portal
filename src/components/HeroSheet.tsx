@@ -27,7 +27,7 @@ export function HeroSheet({
   onOpenRoster,
 }: HeroSheetProps) {
   const pv = data?.manifest.portfolio_version;
-  const totalTrades = data?.results.meta.total_trades ?? 1828;
+  const totalTrades = data?.results.meta.total_trades ?? 1484;
   const liveCharts = pv?.live_charts ?? 23;
   const baseCapital = pv?.base_capital_usd ?? 2000;
 

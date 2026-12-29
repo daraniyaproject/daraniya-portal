@@ -157,6 +157,7 @@ export function createClusteringScatterBuilder(
     addAxis(new THREE.Vector3(-half, 0.018, 0), new THREE.Vector3(half, 0.018, 0), pc1AxisMat);
     addAxis(new THREE.Vector3(0, 0.018, -half), new THREE.Vector3(0, 0.018, half), pc2AxisMat);
 
+    const axisLabels: { sprite: THREE.Sprite; anchor: THREE.Vector3; text: string }[] = [];
     const addLabel = (text: string, pos: [number, number, number], border: string, w: number, textColor: string) => {
       const pxH = 64;
       const pxW = Math.max(96, text.length * 26 + 36);
@@ -166,6 +167,7 @@ export function createClusteringScatterBuilder(
         scaleX: (hWorld * pxW) / pxH, scaleY: hWorld, maxAnisotropy: maxAniso, onTop: true,
       });
       sprite.position.set(pos[0], pos[1], pos[2]);
+      axisLabels.push({ sprite, anchor: sprite.position.clone(), text });
       createdTextures.push(texture);
       root.add(sprite);
     };
@@ -176,13 +178,16 @@ export function createClusteringScatterBuilder(
     const front = narrow ? 4.8 : half;
     const side = narrow ? 4.6 : half;
     const out = narrow ? 0.9 : 0.75;
-    const yx = narrow ? -4.6 : -side;
-    const yz = narrow ? 1 : side;
+    // In squarer frames (the reader column) the front-left corner sits at the
+    // canvas edge, so the vertical axis moves inward along the left edge.
+    const squarish = !narrow && camera.aspect < 2;
+    const yx = narrow ? -4.6 : squarish ? -5.2 : -side;
+    const yz = narrow ? 1 : squarish ? 3.6 : 3.2;
     addAxis(new THREE.Vector3(-side, 0.03, front), new THREE.Vector3(side, 0.03, front), pc1AxisMat);
     addAxis(new THREE.Vector3(side, 0.03, -front), new THREE.Vector3(side, 0.03, front), pc2AxisMat);
     addAxis(new THREE.Vector3(yx, -1.7, yz), new THREE.Vector3(yx, 4 * YK + 0.8, yz), yAxisMat);
     addLabel('PC1 (X)', [narrow ? -0.8 : -1.2, -1.0 * roomy, front + out], 'rgba(56,189,248,0.95)', 1.05, '#7dd3fc');
-    addLabel('PC2 (Z)', narrow ? [side - 1.6, 0.6 * roomy, -front - 3.4] : [side + out, -1.1 * roomy, -2.4], 'rgba(167,139,250,0.95)', 1.05, '#c4b5fd');
+    addLabel('PC2 (Z)', narrow ? [side - 1.6, 0.6 * roomy, -front - 3.4] : [side + out, 0.9, -front - 0.6], 'rgba(167,139,250,0.95)', 1.05, '#c4b5fd');
     addLabel('Net R (Y)', [yx + (narrow ? 0.7 : 0.4) * roomy, 4 * YK + (narrow ? 0.65 : 0.8) * roomy, yz], 'rgba(212,175,55,0.95)', 1.05, '#f3d77a');
 
     for (const val of narrow ? [-4, 0, 4] : [-4, -2, 0, 2, 4]) {
@@ -217,6 +222,8 @@ export function createClusteringScatterBuilder(
       ring: THREE.Mesh;
       pyramid: THREE.Mesh;
       clusterIdx: number;
+      tag: THREE.Sprite;
+      tagY: number;
     }[] = [];
 
     webData.km4_centroids.forEach(([cx, cz], idx) => {
@@ -316,10 +323,10 @@ export function createClusteringScatterBuilder(
         grp.children.forEach((c) => { if (c !== sprite) c.scale.multiplyScalar(1.0); });
       }
 
-      centroidBeacons.push({ group: grp, ring: baseRing, pyramid, clusterIdx: idx });
+      centroidBeacons.push({ group: grp, ring: baseRing, pyramid, clusterIdx: idx, tag: sprite, tagY: sprite.position.y });
     });
 
-    // --- 3. 1,828 Glossy Instanced Crystal Micro-Cubes (THREE.InstancedMesh) ---
+    // --- 3. Glossy Instanced Crystal Micro-Cubes (THREE.InstancedMesh) ---
     const trades = webData.trades;
     const count = trades.length;
     const microCubeGeo = new THREE.BoxGeometry(0.115 * microScale, 0.115 * microScale, 0.115 * microScale);
@@ -562,8 +569,51 @@ export function createClusteringScatterBuilder(
     dom.addEventListener('pointerup', onPointerUp);
     dom.addEventListener('pointerleave', onPointerLeave);
 
+    // Keep every axis label fully inside the canvas at any size or rotation.
+    const _v = new THREE.Vector3();
+    const keepLabelsInside = () => {
+      const W = renderer.domElement.clientWidth, H = renderer.domElement.clientHeight;
+      if (W <= 0 || H <= 0) return;
+      camera.updateMatrixWorld();
+      const tanV = Math.tan((camera.fov * Math.PI) / 360);
+      const margin = 6;
+      let worst = Infinity;
+      for (const l of axisLabels) {
+        _v.copy(l.anchor).applyMatrix4(camera.matrixWorldInverse);
+        const depth = -_v.z;
+        if (depth <= 0.1) continue;
+        const unit = H / (2 * tanV * depth); // pixels per world unit at this depth
+        const hw = (l.sprite.scale.x * unit) / 2 + margin, hh = (l.sprite.scale.y * unit) / 2 + margin;
+        const x = W / 2 + _v.x * unit, y = H / 2 - _v.y * unit;
+        const cx = THREE.MathUtils.clamp(x, hw, Math.max(hw, W - hw));
+        const cy = THREE.MathUtils.clamp(y, hh, Math.max(hh, H - hh));
+        worst = Math.min(worst, cx - hw, W - cx - hw, cy - hh, H - cy - hh);
+        if (cx === x && cy === y) l.sprite.position.copy(l.anchor);
+        else l.sprite.position.set((cx - W / 2) / unit, (H / 2 - cy) / unit, _v.z).applyMatrix4(camera.matrixWorld);
+      }
+      // Lift cluster tags that would cover one another from this viewpoint.
+      const placed: { x: number; y: number; hw: number; hh: number }[] = [];
+      const tags = centroidBeacons.filter((b) => b.group.visible).map((b) => {
+        _v.set(b.group.position.x, b.tagY, b.group.position.z).applyMatrix4(camera.matrixWorldInverse);
+        const unit = H / (2 * tanV * Math.max(0.1, -_v.z));
+        return { b, unit, x: _v.x * unit, y: _v.y * unit, hw: (b.tag.scale.x * unit) / 2 + 2, hh: (b.tag.scale.y * unit) / 2 + 2 };
+      }).sort((p, q) => p.y - q.y);
+      for (const t of tags) {
+        let y = t.y;
+        for (let n = 0; n < 4; n++) {
+          const hit = placed.find((o) => Math.abs(o.x - t.x) < o.hw + t.hw && Math.abs(o.y - y) < o.hh + t.hh - 0.01);
+          if (!hit) break;
+          y = hit.y + hit.hh + t.hh;
+        }
+        placed.push({ x: t.x, y, hw: t.hw, hh: t.hh });
+        t.b.tag.position.y = t.b.tagY + (y - t.y) / t.unit;
+      }
+      renderer.domElement.dataset.labelInset = String(Math.round(worst + margin));
+    };
+
     return {
       update(elapsed) {
+        keepLabelsInside();
         for (let i = 0; i < centroidBeacons.length; i++) {
           const b = centroidBeacons[i];
           const s = 1 + Math.sin(elapsed * 2.0 + i * 1.45) * 0.09;
