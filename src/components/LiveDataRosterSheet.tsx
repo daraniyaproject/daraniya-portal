@@ -6,13 +6,15 @@ import {
   LUXURY_PALETTE,
   VERIFIED_WINDOWS_HEADLINE,
 } from '../data/volumes';
-import type { DaraniyaDatasets } from '../data/types';
+import type { DaraniyaDatasets, ThemeMode } from '../data/types';
+import { buildRosterRows, RosterBubblePanel } from './RosterBubblePanel';
 
 interface LiveDataRosterSheetProps {
   data: DaraniyaDatasets | null;
   loading: boolean;
   error: string | null;
   onRetry: () => void;
+  theme: ThemeMode;
 }
 
 const ENGINE_ACCENT: Record<string, string> = {
@@ -41,10 +43,12 @@ export function LiveDataRosterSheet({
   loading,
   error,
   onRetry,
+  theme,
 }: LiveDataRosterSheetProps) {
   const [engineFilter, setEngineFilter] = useState<string>('all');
 
   const charts = data?.manifest.live_charts_23 ?? [];
+  const rosterRows = useMemo(() => buildRosterRows(charts), [charts]);
 
   const countsByEngine = useMemo(() => {
     const counts: Record<string, number> = {
@@ -71,10 +75,6 @@ export function LiveDataRosterSheet({
     [countsByEngine],
   );
 
-  const filteredCharts = useMemo(() => {
-    if (engineFilter === 'all') return charts;
-    return charts.filter((c) => c.engine === engineFilter);
-  }, [charts, engineFilter]);
 
   const hydratedWindows = useMemo(() => {
     return VERIFIED_WINDOWS_HEADLINE.map((fallback, idx) => {
@@ -177,10 +177,10 @@ export function LiveDataRosterSheet({
           ))}
         </div>
 
-        {/* Live 23 Charts Table (Right-Aligned Persian RTL) */}
-        <div className="overflow-hidden rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white dark:bg-[#0B111E]">
+        {/* 23 Live Charts: 3D bubble chart (default) + enriched table toggle */}
+        <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white dark:bg-[#0B111E] p-3 sm:p-5">
           {loading && (
-            <div className="p-6 space-y-3">
+            <div className="space-y-3">
               {Array.from({ length: 6 }).map((_, i) => (
                 <div key={i} className="h-9 w-full rounded-lg shimmer-bar" />
               ))}
@@ -203,74 +203,8 @@ export function LiveDataRosterSheet({
             </div>
           )}
 
-          {!loading && !error && filteredCharts.length > 0 && (
-            <div className="relative w-full max-w-full min-w-0 overflow-x-auto">
-              <table className="w-full text-right border-collapse">
-                <thead>
-                  <tr className="border-b border-slate-200/85 dark:border-slate-800/85 text-xs text-slate-500 dark:text-slate-400">
-                    <th className="py-3.5 px-4 font-semibold text-right">#</th>
-                    <th className="py-3.5 px-4 font-semibold text-right">نماد و تایم‌فریم</th>
-                    <th className="py-3.5 px-4 font-semibold text-right">موتور</th>
-                    <th className="py-3.5 px-4 font-semibold text-right">نسخه</th>
-                    <th className="py-3.5 px-4 font-semibold text-right">ریسک هر معامله</th>
-                    <th className="py-3.5 px-4 font-semibold text-right">معاملات ثبت‌شده</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-200/65 dark:divide-slate-800/65 text-sm">
-                  {filteredCharts.map((entry, idx) => (
-                    <tr
-                      key={`${entry.engine}-${entry.chart}`}
-                      className="hover:bg-slate-50/90 dark:hover:bg-slate-900/60 transition-colors"
-                    >
-                      <td className="py-3 px-4 text-xs text-slate-400 dark:text-slate-500 text-right">
-                        <span className="inline-block font-mono tabular-nums" dir="ltr">
-                          {String(idx + 1).padStart(2, '0')}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4 font-semibold text-slate-950 dark:text-white text-right">
-                        <span className="inline-block font-mono tabular-nums" dir="ltr">
-                          {entry.chart}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4 text-xs text-slate-700 dark:text-slate-300 text-right">
-                        <span className="inline-flex items-center gap-2 font-mono" dir="ltr">
-                          <span
-                            className="inline-block h-2 w-2 rounded-[2px] shrink-0"
-                            style={{
-                              backgroundColor:
-                                ENGINE_ACCENT[entry.engine] ?? LUXURY_PALETTE.iceCyan,
-                            }}
-                            aria-hidden="true"
-                          />
-                          {ENGINE_LABELS[entry.engine] ?? entry.engine}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4 text-xs text-slate-600 dark:text-slate-400 text-right">
-                        <span className="inline-block font-mono tabular-nums" dir="ltr">
-                          {entry.version}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4 text-xs text-slate-800 dark:text-slate-200 text-right">
-                        <span className="inline-block font-mono tabular-nums" dir="ltr">
-                          {typeof entry.risk_pct === 'number'
-                            ? `${entry.risk_pct.toFixed(2)}%`
-                            : '—'}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4 text-xs text-slate-800 dark:text-slate-200 text-right">
-                        <span className="inline-block font-mono tabular-nums" dir="ltr">
-                          {typeof entry.trades === 'number'
-                            ? entry.trades.toLocaleString('en-US')
-                            : typeof entry.series_trades === 'number'
-                              ? `${entry.series_trades.toLocaleString('en-US')} (${entry.series ?? 'Series'})`
-                              : '—'}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+          {!loading && !error && rosterRows.length > 0 && (
+            <RosterBubblePanel rows={rosterRows} engineFilter={engineFilter} theme={theme} />
           )}
         </div>
 

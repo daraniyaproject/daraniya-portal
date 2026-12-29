@@ -224,6 +224,7 @@ export default function App() {
 
         {/* Chapter 8: Sticky Slide-Over 23 Live Charts Roster & Footer */}
         <LiveDataRosterSheet
+          theme={theme}
           data={data}
           loading={loading}
           error={error}

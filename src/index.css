@@ -175,3 +175,17 @@
   overscroll-behavior-x: contain;
   -webkit-overflow-scrolling: touch;
 }
+
+/* Volume 3 equity curve: left-to-right draw-in reveal */
+@keyframes vol3EqReveal {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+.vol3-eq-reveal {
+  transform-box: fill-box;
+  transform-origin: left center;
+  animation: vol3EqReveal 1.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .vol3-eq-reveal { animation: none; }
+}
