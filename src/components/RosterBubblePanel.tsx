@@ -6,10 +6,19 @@ import { LUXURY_PALETTE } from '../data/volumes';
 import {
   createRosterBubbleBuilder,
   ROSTER_ENGINE_HEX,
+  ROSTER_PORTFOLIO_HEX,
   type RosterBubble,
   type RosterBubbleController,
   type RosterBubblePick,
+  type RosterVisibility,
 } from '../three/charts/rosterBubbleChart';
+import {
+  AGGREGATE_SOURCE,
+  ENGINE_AGGREGATES,
+  PORTFOLIO_AGGREGATE,
+  hydrateAggregate,
+  type AggregateScorecard,
+} from '../data/aggregateScorecards';
 import { ThreeChartViewport } from './ThreeChartViewport';
 
 export const ROSTER_ENGINE_ACCENT: Record<string, string> = {
@@ -121,14 +130,48 @@ interface Props {
   rows: RosterRow[];
   engineFilter: string;
   theme: ThemeMode;
+  fullHistory?: Record<string, unknown>;
 }
 
-export function RosterBubblePanel({ rows, engineFilter, theme }: Props) {
+const ROSTER_FIT_POINTS: [number, number, number][] = (() => {
+  const pts: [number, number, number][] = [];
+  for (const x of [-6.5, 5.6]) {
+    for (const y of [0.8, -5.8]) {
+      for (const z of [-4.8, 5.2]) pts.push([x, y, z]);
+    }
+  }
+  return pts;
+})();
+
+const ENGINES = ['engine1', 'engine2', 'engine3', 'engine4'] as const;
+const ENGINE_SHORT: Record<string, string> = {
+  engine1: 'موتور ۱',
+  engine2: 'موتور ۲',
+  engine3: 'موتور ۳',
+  engine4: 'موتور ۴',
+};
+
+const DEFAULT_VISIBILITY: RosterVisibility = {
+  charts: { engine1: true, engine2: true, engine3: true, engine4: true },
+  aggregates: { engine1: false, engine2: false, engine3: false, engine4: false },
+  portfolio: true,
+};
+
+export function RosterBubblePanel({ rows, engineFilter, theme, fullHistory }: Props) {
   const [view, setView] = useState<'3d' | 'table'>('3d');
   const [pick, setPick] = useState<RosterBubblePick | null>(null);
   const ctrlRef = useRef<RosterBubbleController | null>(null);
-  const filterRef = useRef(engineFilter);
-  filterRef.current = engineFilter;
+  const [visibility, setVisibility] = useState<RosterVisibility>(DEFAULT_VISIBILITY);
+  const visibilityRef = useRef(visibility);
+  visibilityRef.current = visibility;
+
+  const aggregates = useMemo<AggregateScorecard[]>(
+    () => [
+      ...ENGINE_AGGREGATES.map((a) => hydrateAggregate(a, fullHistory)),
+      hydrateAggregate(PORTFOLIO_AGGREGATE, fullHistory),
+    ],
+    [fullHistory],
+  );
 
   const bubbles = useMemo<RosterBubble[]>(() => {
     const shared = rows.filter((r) => r.sharedSeries);
@@ -151,26 +194,47 @@ export function RosterBubblePanel({ rows, engineFilter, theme }: Props) {
         color: ROSTER_ENGINE_HEX[r.engine] ?? 0x38bdf8,
         sharedIndex: r.sharedSeries ? shared.indexOf(r) : 0,
         sharedCount: r.sharedSeries ? shared.length : 1,
+        kind: 'chart' as const,
       }));
   }, [rows]);
+
+  const allBubbles = useMemo<RosterBubble[]>(
+    () => [
+      ...bubbles,
+      ...aggregates.map((a) => ({
+        id: a.id,
+        engine: a.engine,
+        label: a.labelFa,
+        profitFactor: a.profitFactor,
+        maxDdPct: a.maxDdPct,
+        netReturnPct: a.netReturnPct,
+        sizeTrades: a.trades,
+        color: a.engine === 'portfolio' ? ROSTER_PORTFOLIO_HEX : (ROSTER_ENGINE_HEX[a.engine] ?? 0x38bdf8),
+        sharedIndex: 0,
+        sharedCount: 1,
+        kind: a.engine === 'portfolio' ? ('portfolio' as const) : ('engine' as const),
+      })),
+    ],
+    [bubbles, aggregates],
+  );
 
   const builder = useMemo(
     () =>
       createRosterBubbleBuilder(
-        bubbles,
-        filterRef.current,
+        allBubbles,
+        visibilityRef.current,
         (p) => setPick(p),
         (ctrl) => {
           ctrlRef.current = ctrl;
-          ctrl.setEngineFilter(filterRef.current);
+          ctrl.setVisibility(visibilityRef.current);
         },
       ),
-    [bubbles],
+    [allBubbles],
   );
 
   useEffect(() => {
-    ctrlRef.current?.setEngineFilter(engineFilter);
-  }, [engineFilter]);
+    ctrlRef.current?.setVisibility(visibility);
+  }, [visibility]);
 
   const visibleRows = useMemo(
     () => (engineFilter === 'all' ? rows : rows.filter((r) => r.engine === engineFilter)),
@@ -178,6 +242,12 @@ export function RosterBubblePanel({ rows, engineFilter, theme }: Props) {
   );
 
   const pickedRow = pick ? rows.find((r) => r.id === pick.id) ?? null : null;
+  const pickedAgg = pick ? aggregates.find((a) => a.id === pick.id) ?? null : null;
+
+  const toggleChart = (e: string) =>
+    setVisibility((v) => ({ ...v, charts: { ...v.charts, [e]: !v.charts[e] } }));
+  const toggleAgg = (e: string) =>
+    setVisibility((v) => ({ ...v, aggregates: { ...v.aggregates, [e]: !v.aggregates[e] } }));
 
   const tooltip =
     pick && pickedRow
@@ -222,12 +292,91 @@ export function RosterBubblePanel({ rows, engineFilter, theme }: Props) {
         }
       : null;
 
+  const aggTooltip =
+    pick && pickedAgg
+      ? {
+          screenX: pick.screenX,
+          screenY: pick.screenY,
+          content: (
+            <div className="space-y-1.5 text-right" dir="rtl" data-roster-card="true">
+              <div className="flex items-center justify-between gap-2 border-b border-slate-200/80 dark:border-slate-700/80 pb-1.5">
+                <span className="font-bold text-slate-950 dark:text-white">{pickedAgg.labelFa}</span>
+              </div>
+              {pickedAgg.engine !== 'portfolio' && (
+                <div className="text-slate-600 dark:text-slate-300">
+                  <EngineTag engine={pickedAgg.engine} />
+                </div>
+              )}
+              {(
+                [
+                  ['معاملات', pickedAgg.trades.toLocaleString('en-US')],
+                  ['نرخ برد (Win Rate)', fmtPct(pickedAgg.winRatePct)],
+                  ['بازده ساده (Net Return)', fmtPct(pickedAgg.netReturnPct, true)],
+                  ['ضریب سود (Profit Factor)', fmtNum(pickedAgg.profitFactor)],
+                  ['بیشترین افت (MaxDD)', fmtPct(pickedAgg.maxDdPct)],
+                  [
+                    'بازده به افت (Ret/DD)',
+                    fmtNum(pickedAgg.maxDdPct > 0 ? pickedAgg.netReturnPct / pickedAgg.maxDdPct : null),
+                  ],
+                ] as [string, string][]
+              ).map(([k, v]) => (
+                <div key={k} className="flex items-center justify-between gap-3">
+                  <span className="whitespace-nowrap text-slate-600 dark:text-slate-400">{k}</span>
+                  <Ltr className="font-semibold text-slate-900 dark:text-slate-100">{v}</Ltr>
+                </div>
+              ))}
+              <p className="pt-1 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+                {pickedAgg.basisFa}
+              </p>
+              <p className="text-[10px] leading-relaxed text-slate-400 dark:text-slate-500">
+                <Ltr>{AGGREGATE_SOURCE}</Ltr>
+              </p>
+            </div>
+          ),
+        }
+      : null;
+
+  const chip = (
+    key: string,
+    on: boolean,
+    onClick: () => void,
+    label: string,
+    accent: string,
+    shape: 'dot' | 'ring' | 'diamond' = 'dot',
+  ) => (
+    <button
+      key={key}
+      type="button"
+      aria-pressed={on}
+      onClick={onClick}
+      data-roster-chip={key}
+      className={"inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap cursor-pointer transition-colors " + (
+        on
+          ? 'border-slate-400/70 dark:border-slate-500/70 bg-white dark:bg-[#11192B] text-slate-950 dark:text-white'
+          : 'border-slate-300/60 dark:border-slate-800 bg-transparent text-slate-400 dark:text-slate-500 line-through decoration-slate-400/60'
+      )}
+    >
+      <span
+        aria-hidden="true"
+        className={"inline-block h-2.5 w-2.5 shrink-0 " + (
+          shape === 'diamond' ? 'rotate-45 rounded-[1px]' : 'rounded-full'
+        ) + (shape === 'ring' ? ' border-2 bg-transparent' : '')}
+        style={
+          shape === 'ring'
+            ? { borderColor: accent, opacity: on ? 1 : 0.4 }
+            : { backgroundColor: accent, opacity: on ? 1 : 0.4 }
+        }
+      />
+      <span>{label}</span>
+    </button>
+  );
+
   return (
     <div className="space-y-3" data-roster-panel="true">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400 text-right">
           {view === '3d'
-            ? 'هر کره یک چارت زنده است؛ برای دیدن کارنامهٔ هر چارت روی کرهٔ آن بزنید.'
+            ? 'هر کره یک چارت زنده است؛ برای دیدن کارنامه روی هر کره بزنید.'
             : 'کارنامهٔ کامل هر چارت در تمام تاریخچه، با ریسک زندهٔ خودش.'}
         </p>
         <div
@@ -268,12 +417,41 @@ export function RosterBubblePanel({ rows, engineFilter, theme }: Props) {
 
       {view === '3d' ? (
         <div className="space-y-3">
+          {/* Visibility chips: charts and aggregate of each engine, plus the portfolio */}
+          <div
+            className="flex flex-wrap items-center gap-1.5"
+            role="group"
+            aria-label="نمایش یا پنهان کردن کره‌ها"
+            data-roster-toggles="true"
+          >
+            {ENGINES.map((e) => (
+              <span
+                key={e}
+                className="inline-flex items-center gap-1 rounded-full border border-slate-200/80 dark:border-slate-800/80 px-1 py-0.5"
+              >
+                <span className="px-1 text-[11px] font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                  {ENGINE_SHORT[e]}
+                </span>
+                {chip(e + '-charts', visibility.charts[e], () => toggleChart(e), 'چارت‌ها', ROSTER_ENGINE_ACCENT[e])}
+                {chip(e + '-agg', visibility.aggregates[e], () => toggleAgg(e), 'کل موتور', ROSTER_ENGINE_ACCENT[e], 'ring')}
+              </span>
+            ))}
+            {chip(
+              'portfolio',
+              visibility.portfolio,
+              () => setVisibility((v) => ({ ...v, portfolio: !v.portfolio })),
+              'کل سبد',
+              '#F5C542',
+              'diamond',
+            )}
+          </div>
+
           <ThreeChartViewport
             sceneKey={`roster-${bubbles.length}`}
             builder={builder}
             theme={theme}
-            cameraPosition={[8.6, 5.6, 9.6]}
-            cameraTarget={[0, 1.6, 0]}
+            cameraPosition={[9.6, 5.2, 10.8]}
+            cameraTarget={[0, -2.2, 0]}
             fov={42}
             minDistance={5}
             maxDistance={28}
@@ -282,7 +460,7 @@ export function RosterBubblePanel({ rows, engineFilter, theme }: Props) {
             ariaLabel="نمودار سه‌بعدی حبابی کارنامهٔ ۲۳ چارت زنده"
             className="roster-3d-viewport h-[440px] sm:h-[520px] lg:h-[600px]"
             onFallback2D={() => setView('table')}
-            tooltip={tooltip}
+            tooltip={tooltip ?? aggTooltip}
           />
 
           {/* Legend */}
@@ -296,11 +474,27 @@ export function RosterBubblePanel({ rows, engineFilter, theme }: Props) {
             <span className="inline-flex items-center gap-1.5">
               <span className="inline-block h-2 w-2 rounded-full border border-slate-400" aria-hidden="true" />
               <span className="inline-block h-3.5 w-3.5 rounded-full border border-slate-400" aria-hidden="true" />
-              <span>اندازهٔ کره: تعداد معاملات</span>
+              <span>اندازهٔ کرهٔ چارت‌ها: تعداد معاملات</span>
             </span>
             <span>محور افقی: ضریب سود (Profit Factor)</span>
-            <span>محور عمودی: بیشترین افت سرمایه (Max Drawdown)</span>
-            <span>محور عمق: بازده ساده (Net Return)</span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="inline-block h-3 w-3 rounded-full border-2 border-slate-400" aria-hidden="true" />
+              <span>کرهٔ حلقه‌دار: کل هر موتور</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="inline-block h-2.5 w-2.5 rotate-45 rounded-[1px] bg-[#F5C542]" aria-hidden="true" />
+              <span>هشت‌وجهی طلایی: کل سبد</span>
+            </span>
+            <span>محور عمودی: بیشترین افت سرمایه (Max Drawdown)، از صفر روی کف به سمت پایین تا ‎−۲۵٪</span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="inline-block h-3 w-3 rounded-[2px] bg-rose-400/40" aria-hidden="true" />
+              <span>صفحهٔ صورتی: مرز سوددهی (ضریب سود = ۱)</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="inline-block h-3 w-3 rounded-[2px] bg-emerald-400/30" aria-hidden="true" />
+              <span>جعبهٔ سبز کم‌رنگ: ناحیهٔ مطلوب (ضریب سود بالا، بازده بالا، افت کم)</span>
+            </span>
+            <span>محور عمق: بازده ساده (Net Return)، با مقیاس فشرده تا بازده چارت‌ها کنار بازده کل موتورها و سبد خوانا بماند</span>
             {rows.some((r) => r.sharedSeries) && (
               <span className="basis-full text-slate-500 dark:text-slate-400">
                 سه چارت روزانهٔ موتور ۳ یک کارنامهٔ مشترک دارند و دور نقطهٔ مشترک همان سری (حلقهٔ طلایی روی کف) کنار هم نشان داده شده‌اند.

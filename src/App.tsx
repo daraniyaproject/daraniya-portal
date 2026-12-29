@@ -7,7 +7,7 @@ import { TopNav } from './components/TopNav';
 import { Volume3EquityCard2D } from './components/Volume3EquityCard2D';
 import { VolumeMarkdownReader } from './components/VolumeMarkdownReader';
 import { VolumeSheet } from './components/VolumeSheet';
-import { ARTWORK_URLS, LUXURY_PALETTE, VOLUMES_METADATA } from './data/volumes';
+import { ARTWORK_URLS, AUTHOR_SIGNATURE, BRAND_SIGNATURE, LUXURY_PALETTE, VOLUMES_METADATA } from './data/volumes';
 import type { ThemeMode, VolumeId } from './data/types';
 import { useDaraniyaData } from './hooks/useDaraniyaData';
 
@@ -196,40 +196,61 @@ export default function App() {
                 onReadFullVolume={handleOpenVolumeReader}
               />
               <ChapterDwell />
+              {volume.id === 'vol3' && (
+                <>
+                  {/* Volume 3 companions: performance charts 2–4 and the 23 live charts roster */}
+                  <ChartsStudioSheet
+                    theme={theme}
+                    data={data}
+                    loading={loading}
+                    error={error}
+                    onRetry={retry}
+                  />
+                  <ChapterDwell />
+                  <LiveDataRosterSheet
+                    theme={theme}
+                    data={data}
+                    loading={loading}
+                    error={error}
+                    onRetry={retry}
+                  />
+                  <ChapterDwell />
+                </>
+              )}
+              {volume.id === 'vol4' && (
+                <>
+                  {/* Volume 4 companion: Engine 1 clustering point cloud */}
+                  <ClusteringStudioSheet
+                    theme={theme}
+                    data={data}
+                    loading={loading}
+                    error={error}
+                    onRetry={retry}
+                  />
+                  <ChapterDwell />
+                </>
+              )}
             </Fragment>
           );
         })}
 
-        {/* Chapter 6: Chart 1 — ONLY 3D WebGL Scene: 1,828-Trade Engine 1 Point Cloud + 2D Toggle */}
-        <ClusteringStudioSheet
-          theme={theme}
-          data={data}
-          loading={loading}
-          error={error}
-          onRetry={retry}
-        />
-
-        <ChapterDwell />
-
-        {/* Chapter 7: Charts 2, 3 & 4 — Institutional 2D Quantitative Chart Studio */}
-        <ChartsStudioSheet
-          theme={theme}
-          data={data}
-          loading={loading}
-          error={error}
-          onRetry={retry}
-        />
-
-        <ChapterDwell />
-
-        {/* Chapter 8: Sticky Slide-Over 23 Live Charts Roster & Footer */}
-        <LiveDataRosterSheet
-          theme={theme}
-          data={data}
-          loading={loading}
-          error={error}
-          onRetry={retry}
-        />
+        <footer className="relative z-[60] flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-slate-200/85 dark:border-slate-800/85 bg-[#f5f7fb] dark:bg-[#070B14] px-4 sm:px-6 lg:px-8 py-7 text-xs text-slate-500 dark:text-slate-400">
+          <div className="mx-auto flex w-full max-w-[1380px] flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="font-signature text-sm font-bold text-slate-950 dark:text-[#D4AF37]">
+              {BRAND_SIGNATURE}
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>پورتال مستندات حسابرسی‌شده و تحلیل کمی چهار موتور</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <span>طراحی، معماری و پژوهش:</span>
+            <span className="font-signature text-sm font-semibold text-slate-900 dark:text-slate-100">
+              {AUTHOR_SIGNATURE}
+            </span>
+          </div>
+          </div>
+        </footer>
       </main>
     </div>
   );

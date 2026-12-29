@@ -147,7 +147,7 @@ export function ClusteringStudioSheet({
           <div className="space-y-1.5 text-right">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
               <span className="font-semibold text-slate-900 dark:text-[#D4AF37]">
-                نمودار سه‌بعدی · استودیوی خوشه‌بندی موتور ۱
+                جلد ۴ · نمودار خوشه‌بندی موتور ۱
               </span>
               <span aria-hidden="true" className="hidden sm:inline">·</span>
               <span className="hidden sm:inline font-mono tabular-nums" dir="ltr"> web_data.json · 1,828 Trades · InstancedMesh

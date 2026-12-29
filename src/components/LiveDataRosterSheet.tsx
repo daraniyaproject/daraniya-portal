@@ -98,7 +98,7 @@ export function LiveDataRosterSheet({
   return (
     <section
       id="charts-23"
-      className="relative z-[80] sticky-sheet min-h-[100dvh] w-full rounded-t-[2rem] border-t border-slate-300/80 dark:border-slate-700/60 bg-[#f5f7fb] dark:bg-[#070B14] pt-20 pb-14"
+      className="relative z-[44] sticky-sheet min-h-[100dvh] w-full rounded-t-[2rem] border-t border-slate-300/80 dark:border-slate-700/60 bg-[#f5f7fb] dark:bg-[#070B14] pt-20 pb-14"
     >
       <div className="mx-auto w-full max-w-[1380px] px-4 sm:px-6 lg:px-8 space-y-8">
         {/* Header & Interactive Engine Filter Tabs */}
@@ -106,7 +106,7 @@ export function LiveDataRosterSheet({
           <div className="space-y-1.5 text-right">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
               <span className="font-semibold text-slate-900 dark:text-[#D4AF37]">
-                فصل پایانی · فهرست زندهٔ ۲۳ چارت
+                جلد ۳ · فهرست زندهٔ ۲۳ چارت
               </span>
               <span aria-hidden="true">·</span>
               <span className="inline-block font-mono tabular-nums" dir="ltr">
@@ -114,7 +114,7 @@ export function LiveDataRosterSheet({
               </span>
             </div>
             <h2 className="text-[clamp(1.5rem,2.5vw,2.2rem)] font-extrabold text-slate-950 dark:text-white [text-wrap:balance]">
-              فهرست زندهٔ ۲۳ چارت و بازه‌های{'\u00A0'}حسابرسی‌شده
+              فهرست زندهٔ ۲۳ چارت
             </h2>
           </div>
 
@@ -204,7 +204,7 @@ export function LiveDataRosterSheet({
           )}
 
           {!loading && !error && rosterRows.length > 0 && (
-            <RosterBubblePanel rows={rosterRows} engineFilter={engineFilter} theme={theme} />
+            <RosterBubblePanel rows={rosterRows} engineFilter={engineFilter} theme={theme} fullHistory={data?.vol3.full_history} />
           )}
         </div>
 
@@ -258,22 +258,7 @@ export function LiveDataRosterSheet({
           </div>
         )}
 
-        {/* Refined Luxury Editorial Footer */}
-        <footer className="flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-slate-200/85 dark:border-slate-800/85 pt-7 text-xs text-slate-500 dark:text-slate-400">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <span className="font-signature text-sm font-bold text-slate-950 dark:text-[#D4AF37]">
-              {BRAND_SIGNATURE}
-            </span>
-            <span aria-hidden="true">·</span>
-            <span>پورتال مستندات حسابرسی‌شده و تحلیل کمی چهار موتور</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <span>طراحی، معماری و پژوهش:</span>
-            <span className="font-signature text-sm font-semibold text-slate-900 dark:text-slate-100">
-              {AUTHOR_SIGNATURE}
-            </span>
-          </div>
-        </footer>
+
       </div>
     </section>
   );

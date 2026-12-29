@@ -71,7 +71,7 @@ export function ChartsStudioSheet({
   return (
     <section
       id="charts-studio"
-      className="sticky top-0 z-[70] sticky-sheet min-h-[100dvh] w-full rounded-t-[2rem] border-t border-slate-300/80 dark:border-slate-700/60 bg-[#f1f5fb] dark:bg-[#0A0F1C] pt-20 pb-10 flex flex-col justify-center"
+      className="sticky top-0 z-[42] sticky-sheet min-h-[100dvh] w-full rounded-t-[2rem] border-t border-slate-300/80 dark:border-slate-700/60 bg-[#f1f5fb] dark:bg-[#0A0F1C] pt-20 pb-10 flex flex-col justify-center"
     >
       <div className="mx-auto w-full max-w-[1380px] px-4 sm:px-6 lg:px-8 space-y-5">
         {/* Header & Primary Chart Switcher */}
@@ -79,7 +79,7 @@ export function ChartsStudioSheet({
           <div className="space-y-1.5 text-right">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
               <span className="font-semibold text-slate-900 dark:text-[#D4AF37]">
-                استودیوی نمودارهای تحلیلی دوبعدی (دقت سازمانی)
+                جلد ۳ · نمودارهای کارنامه
               </span>
               <span aria-hidden="true">·</span>
               <span className="font-mono tabular-nums" dir="ltr">

@@ -22,6 +22,7 @@ interface ThreeChartViewportProps {
   ariaLabel: string;
   onFallback2D?: () => void;
   className?: string;
+  fitPoints?: [number, number, number][];
   tooltip?: {
     screenX: number;
     screenY: number;
@@ -45,6 +46,7 @@ export function ThreeChartViewport({
   onFallback2D,
   className = '',
   tooltip = null,
+  fitPoints,
 }: ThreeChartViewportProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mountRef = useRef<HTMLDivElement | null>(null);
@@ -108,6 +110,7 @@ export function ThreeChartViewport({
         maxPolarAngle,
         enableZoom: false,
         build: (ctx) => builderRef.current(ctx),
+        fitPoints,
         onContextLost: () => {
           setContextLost(true);
           // Phones do not always restore a lost context by themselves.

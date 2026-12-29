@@ -58,6 +58,8 @@ export interface SceneRuntimeOptions {
   maxDistance?: number;
   maxPolarAngle?: number;
   enableZoom?: boolean;
+  /** Optional world-space points (e.g. label extents) that must fit in the frame. */
+  fitPoints?: [number, number, number][];
   build: SceneBuilder;
   onContextLost?: () => void;
   onContextRestored?: () => void;
@@ -145,6 +147,10 @@ export function createSceneRuntime(options: SceneRuntimeOptions): SceneRuntimeCo
   const corners: THREE.Vector3[] = [];
   corners.push(new THREE.Vector3(-EX, 0, EZ), new THREE.Vector3(EX, -0.8, EZ), new THREE.Vector3(EX, 0, -EZ), new THREE.Vector3(0, -1.8, EZ));
   corners.push(narrowView ? new THREE.Vector3(-4.4, 7.6, 0) : new THREE.Vector3(-5.9, 5, 5.9));
+  if (options.fitPoints) {
+    corners.length = 0;
+    for (const fp of options.fitPoints) corners.push(new THREE.Vector3(...fp));
+  }
   const fitFactor = (aspect: number) => {
     const tanV = Math.tan((fov * Math.PI) / 360) * 0.9;
     const tanH = Math.tan((fov * Math.PI) / 360) * aspect * (narrowView ? 0.9 : 0.95);

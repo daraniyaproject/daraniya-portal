@@ -3,6 +3,8 @@ import type { ThemeMode } from '../../data/types';
 import type { SceneBuilder } from '../createSceneRuntime';
 import { createFresnelGlowMaterial } from '../fresnelMaterial';
 
+export type RosterBubbleKind = 'chart' | 'engine' | 'portfolio';
+
 export interface RosterBubble {
   id: string;
   engine: string;
@@ -16,6 +18,8 @@ export interface RosterBubble {
   /** Index used to fan out charts that share one reported point. */
   sharedIndex: number;
   sharedCount: number;
+  /** 'chart' (default), 'engine' aggregate or 'portfolio' aggregate. */
+  kind?: RosterBubbleKind;
 }
 
 export interface RosterBubblePick {
@@ -24,8 +28,17 @@ export interface RosterBubblePick {
   screenY: number;
 }
 
+export interface RosterVisibility {
+  /** Per engine: show that engine's individual charts. */
+  charts: Record<string, boolean>;
+  /** Per engine: show that engine's aggregate sphere. */
+  aggregates: Record<string, boolean>;
+  /** Show the whole-portfolio aggregate. */
+  portfolio: boolean;
+}
+
 export interface RosterBubbleController {
-  setEngineFilter: (engine: string) => void;
+  setVisibility: (v: RosterVisibility) => void;
   setSelected: (id: string | null) => void;
 }
 
@@ -35,25 +48,34 @@ export const ROSTER_ENGINE_HEX: Record<string, number> = {
   engine3: 0xd4af37,
   engine4: 0xa78bfa,
 };
+export const ROSTER_PORTFOLIO_HEX = 0xf5c542;
 
-// Axis domains (fixed, round numbers that contain every reported value).
-export const PF_MIN = 1.2;
+// Axis domains (fixed, round numbers that contain every reported value,
+// including the engine and portfolio aggregates).
+export const PF_MIN = 0.8;
 export const PF_MAX = 2.4;
-export const DD_MAX = 20;
-export const RET_MAX = 70;
+export const DD_MAX = 25;
+export const RET_MAX = 550;
+const PF_BREAK_EVEN = 1;
 
 const HALF = 4.4; // half extent of X and Z
-const HEIGHT = 5.4; // top of the Y axis
+const DEPTH = 5.4; // depth of the drawdown axis below the floor
 
 const xOf = (pf: number) => ((pf - PF_MIN) / (PF_MAX - PF_MIN)) * 2 * HALF - HALF;
-const yOf = (dd: number) => (dd / DD_MAX) * HEIGHT;
-const zOf = (ret: number) => HALF - (ret / RET_MAX) * 2 * HALF;
+// Drawdown hangs below the floor: 0% on the floor, larger drawdowns deeper.
+const yOf = (dd: number) => -(dd / DD_MAX) * DEPTH;
+// Compressed (logarithmic) depth scale so the per-chart returns (3% to 62%)
+// stay readable next to the engine/portfolio aggregates (up to +525%).
+const RET_K = 10;
+const retScale = (ret: number) => Math.log1p(Math.max(0, ret) / RET_K) / Math.log1p(RET_MAX / RET_K);
+const zOf = (ret: number) => HALF - retScale(ret) * 2 * HALF;
 
 interface LabelOpts {
   color: string;
   border: string;
   fontPx?: number;
   rtl?: boolean;
+  bg?: string;
 }
 
 function makeLabel(
@@ -91,7 +113,7 @@ function makeLabel(
     ctx.lineTo(3, r);
     ctx.quadraticCurveTo(3, 3, r, 3);
     ctx.closePath();
-    ctx.fillStyle = 'rgba(7, 11, 20, 0.86)';
+    ctx.fillStyle = o.bg ?? 'rgba(7, 11, 20, 0.86)';
     ctx.fill();
     ctx.strokeStyle = o.border;
     ctx.lineWidth = 3;
@@ -124,7 +146,7 @@ function makeLabel(
 
 export function createRosterBubbleBuilder(
   bubbles: RosterBubble[],
-  initialEngine: string,
+  initialVisibility: RosterVisibility,
   onPick: (pick: RosterBubblePick | null) => void,
   onReady?: (ctrl: RosterBubbleController) => void,
   onUserInteract?: () => void,
@@ -139,13 +161,13 @@ export function createRosterBubbleBuilder(
     const pxPerUnit =
       renderer.domElement.clientHeight /
       (2 * Math.tan((camera.fov * Math.PI) / 360)) /
-      camera.position.length();
+      camera.position.distanceTo(controls.target);
     // World height of a label so its text renders at roughly 12-13 CSS px.
     const labelH = (narrow ? 30 : 32) / pxPerUnit / 1.7;
 
     const themed: { apply: (t: ThemeMode) => void }[] = [];
 
-    // ---------- Floor: smoked glass + grid ----------
+    // ---------- Floor (drawdown = 0): smoked glass + grid ----------
     const floorMat = new THREE.MeshPhysicalMaterial({
       color: theme === 'dark' ? 0x070b14 : 0xdbe7f5,
       metalness: 0.24,
@@ -153,36 +175,36 @@ export function createRosterBubbleBuilder(
       clearcoat: 0.6,
       clearcoatRoughness: 0.06,
       transparent: true,
-      opacity: theme === 'dark' ? 0.6 : 0.4,
+      opacity: theme === 'dark' ? 0.08 : 0.1,
       side: THREE.DoubleSide,
       depthWrite: false,
     });
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(HALF * 2 + 0.6, HALF * 2 + 0.6), floorMat);
     floor.rotation.x = -Math.PI / 2;
-    floor.position.y = -0.01;
+    floor.position.y = 0;
     root.add(floor);
     themed.push({
       apply: (t) => {
         floorMat.color.setHex(t === 'dark' ? 0x070b14 : 0xdbe7f5);
-        floorMat.opacity = t === 'dark' ? 0.6 : 0.4;
+        floorMat.opacity = t === 'dark' ? 0.08 : 0.1;
       },
     });
 
     const gridMat = new THREE.LineBasicMaterial({
       color: theme === 'dark' ? 0x1e3a5f : 0x94a3b8,
       transparent: true,
-      opacity: theme === 'dark' ? 0.55 : 0.45,
+      opacity: theme === 'dark' ? 0.6 : 0.45,
     });
     themed.push({
       apply: (t) => {
         gridMat.color.setHex(t === 'dark' ? 0x1e3a5f : 0x94a3b8);
-        gridMat.opacity = t === 'dark' ? 0.55 : 0.45;
+        gridMat.opacity = t === 'dark' ? 0.6 : 0.45;
       },
     });
     const gridPts: THREE.Vector3[] = [];
-    const pfTicks = [1.2, 1.4, 1.6, 1.8, 2.0, 2.2, 2.4];
-    const retTicks = [0, 10, 20, 30, 40, 50, 60, 70];
-    const ddTicks = [0, 5, 10, 15, 20];
+    const pfTicks = [0.8, 1.0, 1.2, 1.4, 1.6, 1.8, 2.0, 2.2, 2.4];
+    const retTicks = [0, 10, 25, 50, 100, 200, 400];
+    const ddTicks = [0, 5, 10, 15, 20, 25];
     for (const pf of pfTicks) {
       const x = xOf(pf);
       gridPts.push(new THREE.Vector3(x, 0.005, -HALF), new THREE.Vector3(x, 0.005, HALF));
@@ -193,7 +215,7 @@ export function createRosterBubbleBuilder(
     }
     root.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(gridPts), gridMat));
 
-    // Back walls (subtle) so height (drawdown) is readable.
+    // Back walls below the floor so the depth of each drawdown is readable.
     const wallMat = new THREE.LineBasicMaterial({
       color: theme === 'dark' ? 0x334155 : 0x94a3b8,
       transparent: true,
@@ -208,13 +230,65 @@ export function createRosterBubbleBuilder(
     }
     for (const pf of pfTicks) {
       const x = xOf(pf);
-      wallPts.push(new THREE.Vector3(x, 0, -HALF), new THREE.Vector3(x, HEIGHT, -HALF));
+      wallPts.push(new THREE.Vector3(x, 0, -HALF), new THREE.Vector3(x, -DEPTH, -HALF));
     }
     for (const rt of retTicks) {
       const z = zOf(rt);
-      wallPts.push(new THREE.Vector3(-HALF, 0, z), new THREE.Vector3(-HALF, HEIGHT, z));
+      wallPts.push(new THREE.Vector3(-HALF, 0, z), new THREE.Vector3(-HALF, -DEPTH, z));
     }
     root.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(wallPts), wallMat));
+
+    // ---------- Comprehension aids ----------
+    // Break-even plane at Profit Factor = 1.
+    const beX = xOf(PF_BREAK_EVEN);
+    const beMat = new THREE.MeshBasicMaterial({
+      color: 0xfb7185,
+      transparent: true,
+      opacity: 0.1,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const bePlane = new THREE.Mesh(new THREE.PlaneGeometry(2 * HALF, DEPTH), beMat);
+    bePlane.rotation.y = Math.PI / 2;
+    bePlane.position.set(beX, -DEPTH / 2, 0);
+    root.add(bePlane);
+    const beEdge = new THREE.LineSegments(
+      new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(beX, 0.01, -HALF),
+        new THREE.Vector3(beX, 0.01, HALF),
+      ]),
+      new THREE.LineBasicMaterial({ color: 0xfb7185, transparent: true, opacity: 0.7 }),
+    );
+    root.add(beEdge);
+
+    // Ideal zone: high profit factor, high net return, shallow drawdown.
+    const idealPfFrom = 1.6;
+    const idealRetFrom = 30;
+    const idealDdTo = 5;
+    const ix0 = xOf(idealPfFrom);
+    const ix1 = HALF;
+    const iz0 = zOf(RET_MAX);
+    const iz1 = zOf(idealRetFrom);
+    const iy0 = yOf(idealDdTo);
+    const idealMat = new THREE.MeshBasicMaterial({
+      color: 0x34d399,
+      transparent: true,
+      opacity: 0.07,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const ideal = new THREE.Mesh(
+      new THREE.BoxGeometry(ix1 - ix0, -iy0, iz1 - iz0),
+      idealMat,
+    );
+    ideal.position.set((ix0 + ix1) / 2, iy0 / 2, (iz0 + iz1) / 2);
+    root.add(ideal);
+    const idealEdges = new THREE.LineSegments(
+      new THREE.EdgesGeometry(new THREE.BoxGeometry(ix1 - ix0, -iy0, iz1 - iz0)),
+      new THREE.LineBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.35 }),
+    );
+    idealEdges.position.copy(ideal.position);
+    root.add(idealEdges);
 
     // ---------- Axes ----------
     const axisLine = (a: THREE.Vector3, b: THREE.Vector3, color: number) => {
@@ -228,34 +302,37 @@ export function createRosterBubbleBuilder(
     // Front edges: camera starts at (+x, +y, +z).
     axisLine(new THREE.Vector3(-HALF, 0.02, HALF), new THREE.Vector3(HALF + 0.3, 0.02, HALF), 0x38bdf8); // X = PF
     axisLine(new THREE.Vector3(HALF, 0.02, -HALF - 0.3), new THREE.Vector3(HALF, 0.02, HALF), 0x10b981); // Z = return
-    axisLine(new THREE.Vector3(-HALF, 0, HALF), new THREE.Vector3(-HALF, HEIGHT + 0.4, HALF), 0xd4af37); // Y = DD
+    axisLine(new THREE.Vector3(-HALF, 0, HALF), new THREE.Vector3(-HALF, -DEPTH - 0.4, HALF), 0xd4af37); // Y = DD
 
+    const labels: THREE.Sprite[] = [];
     const add = (s: THREE.Sprite, x: number, y: number, z: number) => {
       s.position.set(x, y, z);
       root.add(s);
+      labels.push(s);
+      return s;
     };
     const tickStyle = (color: string, border: string): LabelOpts => ({ color, border });
 
-    for (const pf of narrow ? [1.2, 1.6, 2.0, 2.4] : pfTicks) {
+    for (const pf of narrow ? [0.8, 1.2, 1.6, 2.0, 2.4] : pfTicks) {
       add(
         makeLabel(pf.toFixed(1), tickStyle('#bae6fd', 'rgba(56,189,248,0.7)'), labelH * 0.9, maxAniso, textures),
         xOf(pf),
-        -labelH * 0.2,
+        labelH * 0.2,
         HALF + 0.55,
       );
     }
-    for (const rt of narrow ? [0, 20, 40, 60] : retTicks) {
+    for (const rt of retTicks) {
       add(
         makeLabel(rt + '%', tickStyle('#a7f3d0', 'rgba(16,185,129,0.7)'), labelH * 0.9, maxAniso, textures),
-        narrow ? HALF + 0.55 : HALF + 0.7,
-        -labelH * 0.2,
+        HALF + 0.75,
+        rt === 0 ? -labelH * 0.9 : labelH * 0.2,
         zOf(rt),
       );
     }
     for (const dd of ddTicks) {
       add(
-        makeLabel(dd + '%', tickStyle('#f8fafc', 'rgba(212,175,55,0.75)'), labelH * 0.9, maxAniso, textures),
-        -HALF - 0.65,
+        makeLabel((dd === 0 ? '0' : '\u2212' + dd) + '%', tickStyle('#f8fafc', 'rgba(212,175,55,0.75)'), labelH * 0.9, maxAniso, textures),
+        -HALF - 0.7,
         yOf(dd),
         HALF,
       );
@@ -266,17 +343,35 @@ export function createRosterBubbleBuilder(
       add(makeLabel(fa, { color, border, rtl: true, fontPx: 42 }, labelH * 1.12, maxAniso, textures), pos[0], pos[1], pos[2]);
       add(makeLabel(en, { color, border, fontPx: 34 }, labelH * 0.92, maxAniso, textures), pos[0], pos[1] - labelH * 1.05, pos[2]);
     };
-    title('ضریب سود', 'Profit Factor · X', '#7dd3fc', 'rgba(56,189,248,0.95)', [narrow ? -0.6 : 0.2, -labelH * 1.6, HALF + 0.9]);
-    title('بازده ساده', 'Net Return · Z', '#6ee7b7', 'rgba(16,185,129,0.95)', narrow ? [HALF + 1.3, labelH * 0.2, HALF + 1.2] : [HALF + 1.6, -labelH * 1.6, -1.2]);
+    title('ضریب سود', 'Profit Factor · X', '#7dd3fc', 'rgba(56,189,248,0.95)', [narrow ? -0.4 : 0, -DEPTH - labelH * 1.6, HALF + 0.6]);
+    title('بازده ساده', 'Net Return · Z', '#6ee7b7', 'rgba(16,185,129,0.95)', [HALF + 1.0, -DEPTH * 0.55, HALF + 0.9]);
     title('بیشترین افت سرمایه', 'Max Drawdown · Y', '#f3d77a', 'rgba(212,175,55,0.95)', [
-      narrow ? -HALF + 4.6 : -HALF - 0.4,
-      HEIGHT + 0.4 + labelH * (narrow ? 2.3 : 1.6),
-      HALF,
+      narrow ? -HALF + 2.6 : -HALF + 0.6,
+      labelH * 2.8,
+      HALF + 0.2,
     ]);
+
+    // Aid labels (kept small and quiet).
+    const beLabel = add(
+      makeLabel('مرز سوددهی PF=1', { color: '#fecdd3', border: 'rgba(251,113,133,0.8)', rtl: true, fontPx: 34 }, labelH * 0.85, maxAniso, textures),
+      beX,
+      -DEPTH - labelH * 0.9,
+      narrow ? HALF * 0.2 : 0,
+    );
+    beLabel.renderOrder = 19;
+    const idealLabel = add(
+      makeLabel('ناحیهٔ مطلوب', { color: '#a7f3d0', border: 'rgba(52,211,153,0.7)', rtl: true, fontPx: 34 }, labelH * 0.85, maxAniso, textures),
+      (ix0 + ix1) / 2,
+      labelH * 0.9,
+      iz0 + 0.2,
+    );
+    idealLabel.renderOrder = 19;
 
     // ---------- Spheres ----------
     const sphereGeo = new THREE.SphereGeometry(1, narrow ? 28 : 40, narrow ? 20 : 28);
-    const tradesList = bubbles.map((b) => b.sizeTrades);
+    const octaGeo = new THREE.OctahedronGeometry(1, 1);
+    const chartBubbles = bubbles.filter((b) => (b.kind ?? 'chart') === 'chart');
+    const tradesList = chartBubbles.map((b) => b.sizeTrades);
     const tMin = Math.min(...tradesList);
     const tMax = Math.max(...tradesList);
     const radiusOf = (t: number) => {
@@ -286,6 +381,7 @@ export function createRosterBubbleBuilder(
 
     interface SphereRec {
       b: RosterBubble;
+      kind: RosterBubbleKind;
       mesh: THREE.Mesh;
       stem: THREE.Line;
       shadow: THREE.Mesh;
@@ -293,62 +389,101 @@ export function createRosterBubbleBuilder(
       baseR: number;
       pos: THREE.Vector3;
       visible: boolean;
+      extras: THREE.Object3D[];
     }
     const recs: SphereRec[] = [];
     const pickables: THREE.Object3D[] = [];
 
-    const stemOpacity = theme === 'dark' ? 0.45 : 0.35;
+    const stemOpacity = theme === 'dark' ? 0.5 : 0.4;
     const shadowGeo = new THREE.CircleGeometry(1, 24);
 
     bubbles.forEach((b) => {
-      const r = radiusOf(b.sizeTrades);
+      const kind: RosterBubbleKind = b.kind ?? 'chart';
+      const r =
+        kind === 'chart'
+          ? radiusOf(b.sizeTrades)
+          : kind === 'engine'
+            ? narrow ? 0.5 : 0.56
+            : narrow ? 0.66 : 0.74;
       let x = xOf(b.profitFactor);
       const y = yOf(b.maxDdPct);
       let z = zOf(b.netReturnPct);
-      if (b.sharedCount > 1) {
+      if (kind === 'chart' && b.sharedCount > 1) {
         // Several charts share one reported point: fan them out slightly around it.
         const ang = (b.sharedIndex / b.sharedCount) * Math.PI * 2 + Math.PI / 6;
         x += Math.cos(ang) * 0.42;
         z += Math.sin(ang) * 0.42;
       }
-      const pos = new THREE.Vector3(x, Math.max(y, r * 0.6), z);
+      const pos = new THREE.Vector3(x, Math.min(y, -r * 0.6), z);
+      const extras: THREE.Object3D[] = [];
 
       const mat = new THREE.MeshPhysicalMaterial({
         color: b.color,
         emissive: b.color,
-        emissiveIntensity: 0.75,
+        emissiveIntensity: kind === 'portfolio' ? 1.1 : 1.0,
         metalness: 0.05,
         roughness: 0.18,
         clearcoat: 0.6,
         clearcoatRoughness: 0.04,
         transparent: true,
-        opacity: 0.94,
+        opacity: 1,
         iridescence: 0.35,
         iridescenceIOR: 1.3,
+        flatShading: kind === 'portfolio',
       });
-      const mesh = new THREE.Mesh(sphereGeo, mat);
+      const mesh = new THREE.Mesh(kind === 'portfolio' ? octaGeo : sphereGeo, mat);
       mesh.position.copy(pos);
       mesh.scale.setScalar(r);
       mesh.userData.bubbleId = b.id;
       root.add(mesh);
       pickables.push(mesh);
 
-      const glow = new THREE.Mesh(sphereGeo, createFresnelGlowMaterial({ color: b.color, intensity: 1.1, power: 2.2 }));
+      const glow = new THREE.Mesh(
+        kind === 'portfolio' ? octaGeo : sphereGeo,
+        createFresnelGlowMaterial({ color: b.color, intensity: kind === 'chart' ? 1.1 : 1.5, power: 2.2 }),
+      );
       glow.scale.setScalar(1.08);
       mesh.add(glow);
 
+      if (kind !== 'chart') {
+        // Ring halo distinguishes aggregates from individual charts.
+        const ring = new THREE.Mesh(
+          new THREE.TorusGeometry(r * (kind === 'portfolio' ? 1.55 : 1.45), r * 0.06, 8, 64),
+          new THREE.MeshBasicMaterial({ color: b.color, transparent: true, opacity: 0.9 }),
+        );
+        ring.rotation.x = Math.PI / 2;
+        ring.position.copy(pos);
+        root.add(ring);
+        extras.push(ring);
+        if (kind === 'portfolio') {
+          const ring2 = new THREE.Mesh(
+            new THREE.TorusGeometry(r * 1.9, r * 0.035, 8, 64),
+            new THREE.MeshBasicMaterial({ color: 0xfff1b8, transparent: true, opacity: 0.6 }),
+          );
+          ring2.rotation.x = Math.PI / 2;
+          ring2.position.copy(pos);
+          root.add(ring2);
+          extras.push(ring2);
+        }
+      }
+
+      // Drop-line from the floor (drawdown 0) down to the sphere.
       const stem = new THREE.Line(
         new THREE.BufferGeometry().setFromPoints([
-          new THREE.Vector3(pos.x, 0.01, pos.z),
-          new THREE.Vector3(pos.x, Math.max(0.01, pos.y - r * 0.9), pos.z),
+          new THREE.Vector3(pos.x, -0.01, pos.z),
+          new THREE.Vector3(pos.x, Math.min(-0.01, pos.y + r * 0.9), pos.z),
         ]),
-        new THREE.LineBasicMaterial({ color: b.color, transparent: true, opacity: stemOpacity }),
+        new THREE.LineBasicMaterial({
+          color: b.color,
+          transparent: true,
+          opacity: kind === 'chart' ? stemOpacity : 0.85,
+        }),
       );
       root.add(stem);
 
       const shadow = new THREE.Mesh(
         shadowGeo,
-        new THREE.MeshBasicMaterial({ color: b.color, transparent: true, opacity: 0.22, depthWrite: false }),
+        new THREE.MeshBasicMaterial({ color: b.color, transparent: true, opacity: kind === 'chart' ? 0.22 : 0.4, depthWrite: false }),
       );
       shadow.rotation.x = -Math.PI / 2;
       shadow.position.set(pos.x, 0.012, pos.z);
@@ -357,20 +492,35 @@ export function createRosterBubbleBuilder(
 
       const tag = makeLabel(
         b.label,
-        { color: '#f8fafc', border: '#' + b.color.toString(16).padStart(6, '0') },
+        { color: '#f8fafc', border: '#' + b.color.toString(16).padStart(6, '0'), rtl: kind !== 'chart' },
         labelH * 0.95,
         maxAniso,
         textures,
       );
-      tag.position.set(pos.x, pos.y + r + labelH * 0.7, pos.z);
+      tag.position.set(pos.x, pos.y - r - labelH * 0.7, pos.z);
       tag.visible = false;
       root.add(tag);
+      if (kind !== 'chart') {
+        // Aggregates always carry their name so they are easy to find.
+        const nameTag = makeLabel(
+          b.label,
+          { color: kind === 'portfolio' ? '#fff4cc' : '#f8fafc', border: '#' + b.color.toString(16).padStart(6, '0'), rtl: true },
+          labelH * 0.85,
+          maxAniso,
+          textures,
+        );
+        const engIdx = ['engine1', 'engine2', 'engine3', 'engine4'].indexOf(b.engine);
+        const stagger = kind === 'portfolio' ? 0 : Math.max(0, engIdx) * labelH * 1.15;
+        nameTag.position.set(pos.x, pos.y - r * (kind === 'portfolio' ? 2.1 : 1.6) - labelH * 0.6 - stagger, pos.z);
+        root.add(nameTag);
+        extras.push(nameTag);
+      }
 
-      recs.push({ b, mesh, stem, shadow, tag, baseR: r, pos, visible: true });
+      recs.push({ b, kind, mesh, stem, shadow, tag, baseR: r, pos, visible: true, extras });
     });
 
     // Marker for the shared Engine 3 daily point (true reported coordinate).
-    const shared = bubbles.filter((b) => b.sharedCount > 1);
+    const shared = chartBubbles.filter((b) => b.sharedCount > 1);
     let sharedRing: THREE.Mesh | null = null;
     if (shared.length > 1) {
       const s0 = shared[0];
@@ -383,25 +533,32 @@ export function createRosterBubbleBuilder(
       root.add(sharedRing);
     }
 
-    // ---------- Selection / filter ----------
-    let engineFilter = initialEngine;
+    // ---------- Visibility / selection ----------
+    let visibility: RosterVisibility = initialVisibility;
     let selectedId: string | null = null;
     let hoveredId: string | null = null;
 
+    const isShown = (rec: SphereRec) => {
+      if (rec.kind === 'portfolio') return visibility.portfolio;
+      if (rec.kind === 'engine') return visibility.aggregates[rec.b.engine] ?? false;
+      return visibility.charts[rec.b.engine] ?? true;
+    };
+
     const refresh = () => {
       for (const rec of recs) {
-        rec.visible = engineFilter === 'all' || rec.b.engine === engineFilter;
+        rec.visible = isShown(rec);
         rec.mesh.visible = rec.visible;
         rec.stem.visible = rec.visible;
         rec.shadow.visible = rec.visible;
+        rec.extras.forEach((o) => (o.visible = rec.visible));
         const active = rec.visible && (rec.b.id === selectedId || rec.b.id === hoveredId);
         rec.mesh.scale.setScalar(rec.baseR * (active ? 1.22 : 1));
-        rec.tag.visible = active;
+        rec.tag.visible = active && rec.kind === 'chart';
         const dim = selectedId !== null && rec.b.id !== selectedId;
         const m = rec.mesh.material as THREE.MeshPhysicalMaterial;
         m.opacity = dim ? 0.45 : 0.94;
       }
-      if (sharedRing) sharedRing.visible = engineFilter === 'all' || engineFilter === 'engine3';
+      if (sharedRing) sharedRing.visible = visibility.charts.engine3 ?? true;
     };
 
     const project = (rec: SphereRec) => {
@@ -502,12 +659,9 @@ export function createRosterBubbleBuilder(
 
     refresh();
     onReady?.({
-      setEngineFilter(engine) {
-        engineFilter = engine;
-        if (
-          selectedId &&
-          !recs.some((r) => r.b.id === selectedId && (engine === 'all' || r.b.engine === engine))
-        ) {
+      setVisibility(v) {
+        visibility = v;
+        if (selectedId && !recs.some((r) => r.b.id === selectedId && isShown(r))) {
           selectedId = null;
         }
         hoveredId = null;
@@ -528,6 +682,9 @@ export function createRosterBubbleBuilder(
           if (rec.tag.visible) {
             const pulse = 1 + Math.sin(elapsed * 3) * 0.03;
             rec.mesh.scale.setScalar(rec.baseR * 1.22 * pulse);
+          }
+          if (rec.kind === 'portfolio' && rec.visible) {
+            rec.mesh.rotation.y = elapsed * 0.35;
           }
         }
       },

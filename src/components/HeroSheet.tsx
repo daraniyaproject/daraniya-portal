@@ -87,7 +87,7 @@ export function HeroSheet({
               </div>
 
               <h1 className="text-[clamp(1.85rem,3.4vw,3.1rem)] font-extrabold leading-[1.22] text-slate-950 dark:text-white [text-wrap:balance]">
-                معماری چهار{'\u00A0'}موتور{'\u00A0'}زنده و مستندات{'\u00A0'}حسابرسی‌شده
+                معماری چهار{'\u00A0'}موتور{'\u00A0'}زنده
               </h1>
 
               <p className="text-sm sm:text-[15px] leading-relaxed text-slate-600 dark:text-slate-300 max-w-[54ch]">

@@ -11,10 +11,10 @@ interface TopNavProps {
 
 const NAV_LINKS = [
   { href: '#hero', label: 'خانه' },
-  { href: '#vol1', label: 'چهار جلد' },
-  { href: '#clustering-studio', label: 'خوشه‌بندی سه‌بعدی' },
-  { href: '#charts-studio', label: 'نمودارهای تحلیلی' },
-  { href: '#charts-23', label: '۲۳ چارت زنده' },
+  { href: '#vol1', label: 'جلد ۱ · داستان موتورها' },
+  { href: '#vol2', label: 'جلد ۲ · منطق موتورها' },
+  { href: '#vol3', label: 'جلد ۳ · کارنامه و نمودارها' },
+  { href: '#vol4', label: 'جلد ۴ · خوشه‌بندی' },
 ] as const;
 
 export function TopNav({ theme, onToggleTheme }: TopNavProps) {
