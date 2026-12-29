@@ -322,7 +322,7 @@ export function createRosterBubbleBuilder(
         zOf(wr),
       );
     }
-    const vTickX = -HALF - (narrow ? 1.05 : 0.7);
+    const vTickX = -HALF - (narrow ? 3.0 : 0.7);
     add(
       makeLabel('0', tickStyle('#f8fafc', 'rgba(148,163,184,0.75)'), labelH * 0.9, maxAniso, textures),
       vTickX,
@@ -351,19 +351,32 @@ export function createRosterBubbleBuilder(
       add(makeLabel(fa, { color, border, rtl: true, fontPx: 42 }, labelH * 1.12, maxAniso, textures), pos[0], pos[1], pos[2]);
       add(makeLabel(en, { color, border, fontPx: 34 }, labelH * 0.92, maxAniso, textures), pos[0], pos[1] - labelH * 1.05, pos[2]);
     };
-    title('ضریب سود', 'Profit Factor · X', '#7dd3fc', 'rgba(56,189,248,0.95)', narrow ? [2.2, -labelH * 5.0, HALF + 1.9] : [-1.2, -labelH * 3.4, HALF + 1.3]);
-    title('نرخ برد', 'Win Rate · Z', '#c4b5fd', 'rgba(167,139,250,0.95)', narrow ? [HALF + 1.6, -DEPTH * 0.62, HALF + 1.0] : [HALF + 1.6, -labelH * 1.6, -1.2]);
+    // Titles are anchored in 3D at the end of their own axis line, so they
+    // follow that axis when the chart rotates.
+    // PF axis runs along +X on the front edge (z = HALF); its max end is past 2.4.
+    title('ضریب سود', 'Profit Factor · X', '#7dd3fc', 'rgba(56,189,248,0.95)', [
+      HALF + (narrow ? 2.6 : 2.4),
+      labelH * 0.5,
+      HALF,
+    ]);
+    // Win-rate axis runs along Z at x = HALF; 30% is its back end, visible at the
+    // default camera and away from the PF end (2.4 / 70% share the front corner).
+    title('نرخ برد', 'Win Rate · Z', '#c4b5fd', 'rgba(167,139,250,0.95)', [
+      HALF + (narrow ? 0.6 : 0.4),
+      labelH * (narrow ? 2.6 : 2.4),
+      -HALF - (narrow ? 2.2 : 2.0),
+    ]);
     // Return title sits above the top return tick so +500% is never covered.
     title('بازده ساده', 'Net Return · Y', '#6ee7b7', 'rgba(16,185,129,0.95)', [
       narrow ? -HALF + 1.3 : -HALF - 0.2,
       HEIGHT + labelH * (narrow ? 3.3 : 1.9),
       narrow ? HALF : -HALF,
     ]);
-    // Drawdown title sits below its own (downward) axis, left of the PF title.
+    // Drawdown title sits at the bottom end of its own (downward) axis, past -25%.
     title('بیشترین افت سرمایه', 'Max Drawdown', '#fca5a5', 'rgba(248,113,113,0.85)', [
-      narrow ? -HALF + 3.6 : -HALF - 0.2,
-      narrow ? lossYOf(17) : -DEPTH - labelH * 1.2,
-      HALF + 0.6,
+      -HALF - (narrow ? 0.3 : 0.2),
+      -DEPTH - 0.4 - labelH * 1.3,
+      HALF,
     ]);
 
     // Aid labels (kept small and quiet).

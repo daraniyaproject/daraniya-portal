@@ -135,9 +135,11 @@ interface Props {
 
 const ROSTER_FIT_POINTS: [number, number, number][] = (() => {
   const pts: [number, number, number][] = [];
-  for (const x of [-5.2, 5.2]) {
-    for (const y of [6.2, -6.0]) {
-      for (const z of [-4.4, 5.0]) pts.push([x, y, z]);
+  // Wide enough to include the axis titles anchored past each axis end
+  // (PF title beyond 2.4, win-rate title beyond 30%, drawdown title below -25%).
+  for (const x of [-7.6, 9.4]) {
+    for (const y of [6.2, -7.4]) {
+      for (const z of [-8.2, 5.6]) pts.push([x, y, z]);
     }
   }
   return pts;
