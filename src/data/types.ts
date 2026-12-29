@@ -114,6 +114,11 @@ export interface ClusterSplitStats {
   NetPct: number;
   FullSLPct: number;
   Charts: number;
+  Wins?: number;
+  Losses?: number;
+  MaxDDR?: number;
+  MaxDDPct?: number;
+  exact?: Partial<Record<'WR' | 'PF' | 'AvgR' | 'NetR' | 'NetPct' | 'MaxDDR' | 'MaxDDPct', number>>;
   start?: string;
   end?: string;
 }
@@ -123,6 +128,11 @@ export interface KMeansClusterSummary {
   profile: string[];
   train: ClusterSplitStats;
   oos: ClusterSplitStats;
+  all?: ClusterSplitStats;
+  feature_z?: number[];
+  feature_z_oos?: number[];
+  feature_mean?: number[];
+  feature_mean_oos?: number[];
 }
 
 export interface ResultsData {
@@ -131,6 +141,8 @@ export interface ResultsData {
     cutoff_utc: string;
     train: ClusterSplitStats;
     oos: ClusterSplitStats;
+    all?: ClusterSplitStats;
+    engine_version?: string;
     cluster_features: string[];
     per_chart_split: Record<
       string,
@@ -148,10 +160,12 @@ export interface ResultsData {
     best_gmm_K?: number;
     kmeans_k4?: {
       clusters: KMeansClusterSummary[];
+      feature_train_mean?: number[];
     };
     separate_winners_vs_losers?: {
       winners?: { N_train: number };
       losers?: { N_train: number };
+      centroid_max_cosine_sim?: number[];
       cosine_similarity?: number;
       max_cosine_similarity?: number;
       centroid_cosine?: number;

@@ -12,6 +12,10 @@ import {
 import { CLUSTER_COLORS_CSS } from '../three/charts/chartUtils';
 import { Chart1Scatter2D } from './charts2d/Chart1Scatter2D';
 import { ThreeChartViewport } from './ThreeChartViewport';
+import { ClusterHeatmap, ClusterPerformance } from './vol4/ClusterInsights';
+import type { ClusterSplitStats } from '../data/types';
+
+const pick = (t: ClusterSplitStats) => ({ pf: t.exact?.PF ?? t.PF, netR: t.exact?.NetR ?? t.NetR, n: t.N });
 
 interface ClusteringStudioSheetProps {
   theme: ThemeMode;
@@ -110,19 +114,19 @@ export function ClusteringStudioSheet({
       if (allClusters) {
         if (period === 'train' && data) {
           const t = data.results.meta.train;
-          official = { pf: t.PF, netR: t.NetR, n: t.N };
+          official = pick(t);
         } else if (period === 'oos' && data) {
           const t = data.results.meta.oos;
-          official = { pf: t.PF, netR: t.NetR, n: t.N };
+          official = pick(t);
         } else if (period === 'all') {
-          // Volume 4 guide: +333.9R, PF 1.64 over all 1,828 trades.
-          official = { pf: 1.64, netR: 333.9, n: 1828 };
+          if (data?.results.meta.all) official = pick(data.results.meta.all);
         }
       } else if (shown.length === 1 && clusters) {
         const c = clusters.find((k) => k.cluster === shown[0]);
         if (c) {
-          if (period === 'train') official = { pf: c.train.PF, netR: c.train.NetR, n: c.train.N };
-          else if (period === 'oos') official = { pf: c.oos.PF, netR: c.oos.NetR, n: c.oos.N };
+          if (period === 'train') official = pick(c.train);
+          else if (period === 'oos') official = pick(c.oos);
+          else if (c.all) official = pick(c.all);
           else {
             // Net R adds across the two audited splits; PF cannot be combined from PF values.
             official = { pf: null, netR: c.train.NetR + c.oos.NetR, n: c.train.N + c.oos.N };
@@ -155,7 +159,11 @@ export function ClusteringStudioSheet({
 
   const evrPct = webData
     ? `${(webData.evr[0] * 100).toFixed(1)}% / ${(webData.evr[1] * 100).toFixed(1)}%`
-    : '23.4% / 12.6%';
+    : '—';
+  const meta = data?.results.meta;
+  const total = meta?.total_trades ?? 1484;
+  const totalFa = total.toLocaleString('fa-IR');
+  const fmtN = (n: number) => n.toLocaleString('en-US');
 
   return (
     <section
@@ -168,25 +176,25 @@ export function ClusteringStudioSheet({
     >
       <div className={`flex flex-col mx-auto w-full max-w-[1380px] gap-3 sm:gap-5 ${embedded ? '' : 'px-3 sm:px-6 lg:px-8'}`}>
         {/* Quiet Unboxed Header Row + 3D / 2D View Switcher */}
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-3 border-b border-slate-200/80 dark:border-slate-800/80 pb-4">
+        <div className={`flex flex-col ${embedded ? '' : 'lg:flex-row lg:items-end'} justify-between gap-3 border-b border-slate-200/80 dark:border-slate-800/80 pb-4`}>
           <div className="space-y-1.5 text-right">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
               <span className="font-semibold text-slate-900 dark:text-[#D4AF37]">
                 جلد ۴ · نمودار خوشه‌بندی موتور ۱
               </span>
               <span aria-hidden="true" className="hidden sm:inline">·</span>
-              <span className="hidden sm:inline font-mono tabular-nums" dir="ltr"> منبع: مطالعهٔ رسمی خوشه‌بندی موتور ۱ · ۱٬۸۲۸ معامله
+              <span className="hidden sm:inline tabular-nums">منبع: مطالعهٔ رسمی خوشه‌بندی <bdi dir="ltr" className="font-mono">stage40.3</bdi> · {totalFa} معامله
               </span>
               <span aria-hidden="true" className="hidden sm:inline">·</span>
               <span className="hidden sm:inline font-mono tabular-nums" dir="ltr"> PCA EVR {evrPct}
               </span>
             </div>
             <h2 className="text-[clamp(1.45rem,2.4vw,2.1rem)] font-extrabold text-slate-950 dark:text-white [text-wrap:balance]">
-              ابر نقطه‌ای ۱٬۸۲۸ معاملهٔ واقعی موتور{'\u00A0'}۱
+              ابر نقطه‌ای {totalFa} معاملهٔ واقعی موتور{'\u00A0'}۱
           </h2>
           {embedded && (
             <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-              این نما همهٔ ۱٬۸۲۸ معامله را نشان می‌دهد و سود و زیان هر معامله روی محور ارتفاع آمده است. برای دیدن نقشهٔ تختِ PC1 و PC2 که در متن آمده، «نمای دوبعدی» را بزنید.
+              این نما همهٔ {totalFa} معامله را نشان می‌دهد و سود و زیان هر معامله روی محور ارتفاع آمده است. برای دیدن نقشهٔ تختِ PC1 و PC2 که در متن آمده، «نمای دوبعدی» را بزنید.
             </p>
           )}
           </div>
@@ -195,14 +203,14 @@ export function ClusteringStudioSheet({
           <div
             role="tablist"
             aria-label="حالت نمایش ابر نقطه‌ای"
-            className="grid grid-cols-2 w-full sm:w-auto items-center gap-1 rounded-xl bg-slate-200/75 dark:bg-slate-900/90 border border-slate-300/60 dark:border-slate-700 p-1 self-start lg:self-auto !flex-nowrap"
+            className={`flex w-full sm:w-fit max-w-full shrink-0 items-stretch gap-1 rounded-xl bg-slate-200/75 dark:bg-slate-900/90 border border-slate-300/60 dark:border-slate-700 p-1 self-start ${embedded ? '' : 'lg:self-auto'} !flex-nowrap`}
           >
             <button
               type="button"
               role="tab"
               aria-selected={viewMode === '3d'}
               onClick={() => setViewMode('3d')}
-              className={`rounded-lg px-3 py-2 text-xs sm:text-sm font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`flex-auto min-w-0 rounded-lg px-2 sm:px-4 py-2 text-xs sm:text-sm font-bold leading-snug transition-colors sm:whitespace-nowrap cursor-pointer ${
                 viewMode === '3d'
                   ? 'bg-slate-950 dark:bg-[#D4AF37] text-white dark:text-[#070B14] shadow-xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-slate-100'
@@ -215,13 +223,13 @@ export function ClusteringStudioSheet({
               role="tab"
               aria-selected={viewMode === '2d'}
               onClick={() => setViewMode('2d')}
-              className={`rounded-lg px-3 py-2 text-xs sm:text-sm font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`flex-auto min-w-0 rounded-lg px-2 sm:px-4 py-2 text-xs sm:text-sm font-bold leading-snug transition-colors sm:whitespace-nowrap cursor-pointer ${
                 viewMode === '2d'
                   ? 'bg-slate-950 dark:bg-[#D4AF37] text-white dark:text-[#070B14] shadow-xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-slate-100'
               }`}
             >
-              <>نمای دوبعدی <bdi dir="ltr" className="whitespace-nowrap font-mono text-[11px]">PC1×PC2</bdi></>
+              <>نمای دوبعدی{" "}<bdi dir="ltr" className="whitespace-nowrap font-mono text-[11px]">PC1×PC2</bdi></>
             </button>
           </div>
         </div>
@@ -339,9 +347,9 @@ export function ClusteringStudioSheet({
               className="flex items-center gap-1 rounded-xl bg-slate-200/75 dark:bg-slate-900 p-1"
             >
               {[
-                { id: 'all', label: 'همه (1,828)' },
-                { id: 'oos', label: 'آزمون OOS (800)' },
-                { id: 'train', label: 'آموزش Train (1,028)' },
+                { id: 'all', label: `همه (${fmtN(total)})` },
+                { id: 'oos', label: `آزمون OOS (${fmtN(meta?.oos.N ?? 650)})` },
+                { id: 'train', label: `آموزش Train (${fmtN(meta?.train.N ?? 834)})` },
               ].map((opt) => (
                 <button
                   key={opt.id}
@@ -419,7 +427,7 @@ export function ClusteringStudioSheet({
         {loading && (
           <div className="h-[430px] sm:h-[510px] w-full rounded-2xl border border-slate-200/80 dark:border-slate-800/80 shimmer-bar flex items-center justify-center">
             <p className="text-xs font-medium text-slate-600 dark:text-slate-300">
-              در حال دریافت ۱٬۸۲۸ معاملهٔ واقعی موتور ۱…
+              در حال دریافت {totalFa} معاملهٔ واقعی موتور ۱…
             </p>
           </div>
         )}
@@ -455,7 +463,7 @@ export function ClusteringStudioSheet({
             minDistance={4.5}
             maxDistance={26}
             autoRotateDefault={false}
-            ariaLabel="نمودار سه‌بعدی ابر نقطه‌ای ۱٬۸۲۸ معامله موتور ۱"
+            ariaLabel={`نمودار سه‌بعدی ابر نقطه‌ای ${totalFa} معامله موتور ۱`}
             className="scatter-3d-viewport"
             onFallback2D={() => setViewMode('2d')}
             tooltip={
@@ -532,6 +540,13 @@ export function ClusteringStudioSheet({
               : 'برای بررسی دقیق هر معامله، نشانگر را روی نقاط حرکت دهید'}
           </span>
         </div>
+
+        {!embedded && data && (
+          <div className="order-5 lg:order-none v4-studio">
+            <ClusterHeatmap results={data.results} />
+            <ClusterPerformance results={data.results} />
+          </div>
+        )}
       </div>
     </section>
   );
