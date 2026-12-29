@@ -151,12 +151,13 @@ const ENGINE_SHORT: Record<string, string> = {
   engine4: 'موتور ۴',
 };
 
+// Default view: the four engine totals with their loss markers below the floor.
 const DEFAULT_VISIBILITY: RosterVisibility = {
-  charts: { engine1: true, engine2: true, engine3: true, engine4: true },
-  aggregates: { engine1: false, engine2: false, engine3: false, engine4: false },
-  portfolio: true,
+  charts: { engine1: false, engine2: false, engine3: false, engine4: false },
+  aggregates: { engine1: true, engine2: true, engine3: true, engine4: true },
+  portfolio: false,
   losses: { engine1: true, engine2: true, engine3: true, engine4: true },
-  portfolioLoss: true,
+  portfolioLoss: false,
 };
 
 export function RosterBubblePanel({ rows, engineFilter, theme, fullHistory }: Props) {
@@ -257,6 +258,10 @@ export function RosterBubblePanel({ rows, engineFilter, theme, fullHistory }: Pr
     setVisibility((v) => ({ ...v, losses: { ...v.losses, [e]: !v.losses[e] } }));
   const allLossesOn =
     ENGINES.every((e) => visibility.losses[e]) && visibility.portfolioLoss;
+  const anyLossesOn =
+    ENGINES.some((e) => visibility.losses[e]) || visibility.portfolioLoss;
+  // Master state: 'true' all on, 'mixed' some on, 'false' none on.
+  const lossesMaster: 'true' | 'mixed' | 'false' = allLossesOn ? 'true' : anyLossesOn ? 'mixed' : 'false';
   const toggleAllLosses = () =>
     setVisibility((v) => {
       const on = !(ENGINES.every((e) => v.losses[e]) && v.portfolioLoss);
@@ -361,15 +366,17 @@ export function RosterBubblePanel({ rows, engineFilter, theme, fullHistory }: Pr
     label: string,
     accent: string,
     shape: 'dot' | 'ring' | 'diamond' = 'dot',
+    mixed = false,
   ) => (
     <button
       key={key}
       type="button"
-      aria-pressed={on}
+      aria-pressed={mixed ? 'mixed' : on}
+      data-roster-mixed={mixed ? 'true' : undefined}
       onClick={onClick}
       data-roster-chip={key}
       className={"inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap cursor-pointer transition-colors " + (
-        on
+        on || mixed
           ? 'border-slate-400/70 dark:border-slate-500/70 bg-white dark:bg-[#11192B] text-slate-950 dark:text-white'
           : 'border-slate-300/60 dark:border-slate-800 bg-transparent text-slate-400 dark:text-slate-500 line-through decoration-slate-400/60'
       )}
@@ -381,8 +388,8 @@ export function RosterBubblePanel({ rows, engineFilter, theme, fullHistory }: Pr
         ) + (shape === 'ring' ? ' border-2 bg-transparent' : '')}
         style={
           shape === 'ring'
-            ? { borderColor: accent, opacity: on ? 1 : 0.4 }
-            : { backgroundColor: accent, opacity: on ? 1 : 0.4 }
+            ? { borderColor: accent, opacity: on || mixed ? 1 : 0.4 }
+            : { backgroundColor: accent, opacity: on ? 1 : mixed ? 0.7 : 0.4 }
         }
       />
       <span>{label}</span>
@@ -471,7 +478,7 @@ export function RosterBubblePanel({ rows, engineFilter, theme, fullHistory }: Pr
               '#F87171',
               'diamond',
             )}
-            {chip('losses-all', allLossesOn, toggleAllLosses, 'نمایش ضررها', '#FB923C')}
+            {chip('losses-all', allLossesOn, toggleAllLosses, 'نمایش ضررها', '#FB923C', 'dot', lossesMaster === 'mixed')}
           </div>
 
           <ThreeChartViewport

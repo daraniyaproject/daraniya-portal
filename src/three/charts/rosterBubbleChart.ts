@@ -304,12 +304,14 @@ export function createRosterBubbleBuilder(
     };
     const tickStyle = (color: string, border: string): LabelOpts => ({ color, border });
 
+    // PF ticks sit on the front edge, pushed forward and down so they stay clear
+    // of the vertical return / drawdown tick column on the left.
     for (const pf of narrow ? [0.8, 1.2, 1.6, 2.0, 2.4] : pfTicks) {
       add(
-        makeLabel(pf.toFixed(1), tickStyle('#bae6fd', 'rgba(56,189,248,0.7)'), labelH * 0.9, maxAniso, textures),
+        makeLabel(pf.toFixed(1), tickStyle('#bae6fd', 'rgba(56,189,248,0.7)'), labelH * (narrow ? 0.8 : 0.9), maxAniso, textures),
         xOf(pf),
-        labelH * 0.2,
-        HALF + 0.55,
+        narrow ? -labelH * 0.9 : labelH * 0.2,
+        HALF + (narrow ? 1.05 : 0.55),
       );
     }
     for (const wr of narrow ? [30, 50, 70] : wrTicks) {
@@ -320,16 +322,17 @@ export function createRosterBubbleBuilder(
         zOf(wr),
       );
     }
+    const vTickX = -HALF - (narrow ? 1.05 : 0.7);
     add(
       makeLabel('0', tickStyle('#f8fafc', 'rgba(148,163,184,0.75)'), labelH * 0.9, maxAniso, textures),
-      -HALF - 0.7,
+      vTickX,
       0,
       HALF,
     );
     for (const rt of narrow ? [10, 100, 500] : retTicks) {
       add(
         makeLabel('+' + rt + '%', tickStyle('#86efac', 'rgba(16,185,129,0.75)'), labelH * 0.9, maxAniso, textures),
-        -HALF - 0.7,
+        vTickX,
         yOf(rt),
         HALF,
       );
@@ -337,7 +340,7 @@ export function createRosterBubbleBuilder(
     for (const dd of narrow ? [10, 20] : [5, 10, 15, 20, 25]) {
       add(
         makeLabel('\u2212' + dd + '%', tickStyle('#fca5a5', 'rgba(248,113,113,0.75)'), labelH * 0.9, maxAniso, textures),
-        -HALF - 0.7,
+        vTickX,
         lossYOf(dd),
         HALF,
       );
@@ -348,17 +351,19 @@ export function createRosterBubbleBuilder(
       add(makeLabel(fa, { color, border, rtl: true, fontPx: 42 }, labelH * 1.12, maxAniso, textures), pos[0], pos[1], pos[2]);
       add(makeLabel(en, { color, border, fontPx: 34 }, labelH * 0.92, maxAniso, textures), pos[0], pos[1] - labelH * 1.05, pos[2]);
     };
-    title('ضریب سود', 'Profit Factor · X', '#7dd3fc', 'rgba(56,189,248,0.95)', [narrow ? -1.6 : -1.2, -labelH * 3.4, HALF + 1.3]);
+    title('ضریب سود', 'Profit Factor · X', '#7dd3fc', 'rgba(56,189,248,0.95)', narrow ? [2.2, -labelH * 5.0, HALF + 1.9] : [-1.2, -labelH * 3.4, HALF + 1.3]);
     title('نرخ برد', 'Win Rate · Z', '#c4b5fd', 'rgba(167,139,250,0.95)', narrow ? [HALF + 1.6, -DEPTH * 0.62, HALF + 1.0] : [HALF + 1.6, -labelH * 1.6, -1.2]);
+    // Return title sits above the top return tick so +500% is never covered.
     title('بازده ساده', 'Net Return · Y', '#6ee7b7', 'rgba(16,185,129,0.95)', [
-      narrow ? -HALF + 1.2 : -HALF - 0.2,
-      HEIGHT + labelH * 1.9,
+      narrow ? -HALF + 1.3 : -HALF - 0.2,
+      HEIGHT + labelH * (narrow ? 3.3 : 1.9),
       narrow ? HALF : -HALF,
     ]);
+    // Drawdown title sits below its own (downward) axis, left of the PF title.
     title('بیشترین افت سرمایه', 'Max Drawdown', '#fca5a5', 'rgba(248,113,113,0.85)', [
-      narrow ? -HALF + 1.4 : -HALF - 0.2,
-      -DEPTH - labelH * 1.2,
-      HALF + 0.2,
+      narrow ? -HALF + 3.6 : -HALF - 0.2,
+      narrow ? lossYOf(17) : -DEPTH - labelH * 1.2,
+      HALF + 0.6,
     ]);
 
     // Aid labels (kept small and quiet).
@@ -395,6 +400,13 @@ export function createRosterBubbleBuilder(
     }
     const recs: SphereRec[] = [];
     const pickables: THREE.Object3D[] = [];
+    interface NameTagRec {
+      rec: SphereRec;
+      sprite: THREE.Sprite;
+      leader: THREE.Line;
+      anchorY: number;
+    }
+    const nameTags: NameTagRec[] = [];
 
     const stemOpacity = theme === 'dark' ? 0.5 : 0.4;
     const shadowGeo = new THREE.CircleGeometry(1, 24);
@@ -511,14 +523,25 @@ export function createRosterBubbleBuilder(
           maxAniso,
           textures,
         );
-        const engIdx = ['engine1', 'engine2', 'engine3', 'engine4'].indexOf(b.engine);
-        const stagger = kind === 'portfolio' ? 0 : Math.max(0, engIdx) * labelH * 1.15;
-        nameTag.position.set(pos.x, pos.y + r * (kind === 'portfolio' ? 2.1 : 1.6) + labelH * 0.6 + stagger, pos.z);
+        // Placed just above its own sphere; screen-space collision avoidance
+        // (layoutNameTags) moves it aside when labels would overlap.
+        nameTag.position.set(pos.x, pos.y + r * (kind === 'portfolio' ? 2.1 : 1.6) + labelH * 0.6, pos.z);
         root.add(nameTag);
         extras.push(nameTag);
+        const leader = new THREE.Line(
+          new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]),
+          new THREE.LineBasicMaterial({ color: b.color, transparent: true, opacity: 0.75, depthTest: false }),
+        );
+        leader.renderOrder = 18;
+        leader.visible = false;
+        root.add(leader);
+        nameTags.push({ rec: null as unknown as SphereRec, sprite: nameTag, leader, anchorY: r * (kind === 'portfolio' ? 1.5 : 1.15) });
       }
 
-      recs.push({ b, kind, mesh, stem, shadow, tag, baseR: r, pos, visible: true, extras });
+      const rec: SphereRec = { b, kind, mesh, stem, shadow, tag, baseR: r, pos, visible: true, extras };
+      recs.push(rec);
+      const nt = nameTags.find((n) => n.rec === null);
+      if (nt && kind !== 'chart') nt.rec = rec;
     });
 
 
@@ -646,6 +669,7 @@ export function createRosterBubbleBuilder(
         m.opacity = dim ? 0.45 : 0.94;
       }
       if (sharedRing) sharedRing.visible = visibility.charts.engine3 ?? true;
+      layoutNameTags();
       for (const l of losses) {
         l.visible = isLossShown(l);
         l.mesh.visible = l.visible;
@@ -653,6 +677,107 @@ export function createRosterBubbleBuilder(
         l.tag.visible = l.visible && l.kind === 'portfolio';
         const active = l.visible && (l.id === selectedId || l.id === hoveredId);
         l.mesh.scale.setScalar(l.baseR * (active ? 1.22 : 1));
+      }
+    };
+
+    // ---------- Screen-space label placement for aggregate names ----------
+    // Each aggregate name starts just above its own sphere. If its screen box
+    // hits another name, an axis label/title or the PF=1 label, it is moved to
+    // the nearest free slot and joined to its sphere by a thin leader line.
+    interface Box { x0: number; y0: number; x1: number; y1: number }
+    const hits = (a: Box, b: Box, pad = 3) =>
+      a.x0 < b.x1 + pad && a.x1 > b.x0 - pad && a.y0 < b.y1 + pad && a.y1 > b.y0 - pad;
+    const tmpV = new THREE.Vector3();
+    const layoutNameTags = () => {
+      const W = renderer.domElement.clientWidth;
+      const H = renderer.domElement.clientHeight;
+      if (W <= 0 || H <= 0) return;
+      camera.updateMatrixWorld();
+      const tanHalf = Math.tan((camera.fov * Math.PI) / 360);
+      const toScreen = (v: THREE.Vector3) => {
+        tmpV.copy(v).project(camera);
+        return { x: ((tmpV.x + 1) / 2) * W, y: ((1 - tmpV.y) / 2) * H, z: tmpV.z };
+      };
+      const pxPerWorld = (v: THREE.Vector3) => H / (2 * tanHalf * Math.max(0.1, camera.position.distanceTo(v)));
+      const spriteBox = (sp: THREE.Sprite): Box => {
+        const wp = sp.getWorldPosition(new THREE.Vector3());
+        const c = toScreen(wp);
+        const k = pxPerWorld(wp);
+        const w = sp.scale.x * k;
+        const h = sp.scale.y * k;
+        return { x0: c.x - w / 2, y0: c.y - h / 2, x1: c.x + w / 2, y1: c.y + h / 2 };
+      };
+      const obstacles: Box[] = [];
+      for (const l of labels) if (l.visible) obstacles.push(spriteBox(l));
+      const active = nameTags.filter((n) => n.rec && n.rec.visible);
+      for (const n of nameTags) if (!active.includes(n)) n.leader.visible = false;
+      for (const rec of recs) {
+        if (!rec.visible) continue;
+        const c = toScreen(rec.pos);
+        const rr = rec.baseR * pxPerWorld(rec.pos) * 1.1;
+        obstacles.push({ x0: c.x - rr, y0: c.y - rr, x1: c.x + rr, y1: c.y + rr });
+      }
+      for (const l of losses) {
+        if (!l.visible) continue;
+        const c = toScreen(l.pos);
+        const rr = l.baseR * pxPerWorld(l.pos) * 1.1;
+        obstacles.push({ x0: c.x - rr, y0: c.y - rr, x1: c.x + rr, y1: c.y + rr });
+      }
+      const order = [...active].sort((a, b) => toScreen(a.rec.pos).y - toScreen(b.rec.pos).y);
+      const placed: Box[] = [];
+      for (const n of order) {
+        const anchor = n.rec.pos.clone().add(new THREE.Vector3(0, n.anchorY, 0));
+        const home = n.rec.pos.clone().add(new THREE.Vector3(0, n.anchorY + labelH * 0.55, 0));
+        const hc = toScreen(home);
+        const k = pxPerWorld(home);
+        // Sprite labels render a little larger on screen than the plain
+        // distance estimate; pad so near-misses still count as overlaps.
+        const w = n.sprite.scale.x * k * 1.25;
+        const h = n.sprite.scale.y * k * 1.25;
+        const boxAt = (cx: number, cy: number): Box => ({ x0: cx - w / 2, y0: cy - h / 2, x1: cx + w / 2, y1: cy + h / 2 });
+        const free = (bx: Box) =>
+          bx.x0 >= 2 && bx.x1 <= W - 2 && bx.y0 >= 2 && bx.y1 <= H - 2 &&
+          !obstacles.some((o) => hits(bx, o)) && !placed.some((o) => hits(bx, o, 4));
+        let chosen: { x: number; y: number } | null = null;
+        if (free(boxAt(hc.x, hc.y))) chosen = { x: hc.x, y: hc.y };
+        if (!chosen) {
+          const stepX = w * 0.28;
+          const stepY = h * 0.55;
+          let best: { x: number; y: number; cost: number } | null = null;
+          for (let ring = 1; ring <= 14 && !best; ring++) {
+            for (let ix = -ring; ix <= ring; ix++) {
+              for (let iy = -ring; iy <= ring; iy++) {
+                if (Math.max(Math.abs(ix), Math.abs(iy)) !== ring) continue;
+                const cx = hc.x + ix * stepX;
+                const cy = hc.y + iy * stepY;
+                if (!free(boxAt(cx, cy))) continue;
+                const cost = Math.abs(ix) * stepX + Math.abs(iy) * stepY + (iy > 0 ? iy * stepY * 0.8 : 0);
+                if (!best || cost < best.cost) best = { x: cx, y: cy, cost };
+              }
+            }
+            if (best) chosen = { x: best.x, y: best.y };
+          }
+        }
+        if (!chosen) chosen = { x: hc.x, y: hc.y };
+        placed.push(boxAt(chosen.x, chosen.y));
+        const moved = Math.hypot(chosen.x - hc.x, chosen.y - hc.y) > 2;
+        const ndc = new THREE.Vector3((chosen.x / W) * 2 - 1, -((chosen.y / H) * 2 - 1), hc.z);
+        ndc.unproject(camera);
+        n.sprite.position.copy(ndc);
+        if (moved) {
+          const a = toScreen(anchor);
+          const dirx = chosen.x - a.x;
+          const diry = chosen.y - a.y;
+          const len = Math.hypot(dirx, diry) || 1;
+          const ex = chosen.x - (dirx / len) * Math.min(w, h) * 0.55;
+          const ey = chosen.y - (diry / len) * Math.min(w, h) * 0.55;
+          const endNdc = new THREE.Vector3((ex / W) * 2 - 1, -((ey / H) * 2 - 1), hc.z);
+          endNdc.unproject(camera);
+          (n.leader.geometry as THREE.BufferGeometry).setFromPoints([anchor, endNdc]);
+          n.leader.visible = true;
+        } else {
+          n.leader.visible = false;
+        }
       }
     };
 
@@ -779,6 +904,7 @@ export function createRosterBubbleBuilder(
     return {
       update(elapsed) {
         followSelection();
+        layoutNameTags();
         for (const rec of recs) {
           if (rec.tag.visible) {
             const pulse = 1 + Math.sin(elapsed * 3) * 0.03;
