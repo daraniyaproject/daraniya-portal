@@ -527,34 +527,11 @@ export function createRosterBubbleBuilder(
       tag.position.set(pos.x, pos.y + r + labelH * 0.7, pos.z);
       tag.visible = false;
       root.add(tag);
-      if (kind !== 'chart') {
-        // Aggregates always carry their name so they are easy to find.
-        const nameTag = makeLabel(
-          b.label,
-          { color: kind === 'portfolio' ? '#fff4cc' : '#f8fafc', border: '#' + b.color.toString(16).padStart(6, '0'), rtl: true },
-          labelH * 0.85,
-          maxAniso,
-          textures,
-        );
-        // Placed just above its own sphere; screen-space collision avoidance
-        // (layoutNameTags) moves it aside when labels would overlap.
-        nameTag.position.set(pos.x, pos.y + r * (kind === 'portfolio' ? 2.1 : 1.6) + labelH * 0.6, pos.z);
-        root.add(nameTag);
-        extras.push(nameTag);
-        const leader = new THREE.Line(
-          new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]),
-          new THREE.LineBasicMaterial({ color: b.color, transparent: true, opacity: 0.75, depthTest: false }),
-        );
-        leader.renderOrder = 18;
-        leader.visible = false;
-        root.add(leader);
-        nameTags.push({ rec: null as unknown as SphereRec, sprite: nameTag, leader, anchorY: r * (kind === 'portfolio' ? 1.5 : 1.15) });
-      }
+      // Aggregates (engine totals and the portfolio) carry no floating name label;
+      // their name is shown in the hover/tap card instead, so the scene stays uncluttered.
 
       const rec: SphereRec = { b, kind, mesh, stem, shadow, tag, baseR: r, pos, visible: true, extras };
       recs.push(rec);
-      const nt = nameTags.find((n) => n.rec === null);
-      if (nt && kind !== 'chart') nt.rec = rec;
     });
 
 
@@ -687,7 +664,7 @@ export function createRosterBubbleBuilder(
         l.visible = isLossShown(l);
         l.mesh.visible = l.visible;
         l.link.visible = l.visible;
-        l.tag.visible = l.visible && l.kind === 'portfolio';
+        l.tag.visible = false;
         const active = l.visible && (l.id === selectedId || l.id === hoveredId);
         l.mesh.scale.setScalar(l.baseR * (active ? 1.22 : 1));
       }

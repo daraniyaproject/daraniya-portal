@@ -1,5 +1,4 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ChartsStudioSheet } from './components/ChartsStudioSheet';
 import { ClusteringStudioSheet } from './components/ClusteringStudioSheet';
 import { HeroSheet } from './components/HeroSheet';
 import { TopNav } from './components/TopNav';
@@ -70,10 +69,13 @@ export default function App() {
   const [readerAnchor, setReaderAnchor] = useState<string | null>(null);
 
   // #charts-23 used to be its own section; it now lives inside the Volume 3 reader.
+  // #charts-studio (the removed charts studio) leads to the Volume 3 section
+  // «کارنامهٔ سبد در چهار پنجرهٔ زمانی», which now holds the window comparison chart.
   useEffect(() => {
     const open = () => {
-      if (window.location.hash === '#charts-23') {
-        setReaderAnchor('charts-23');
+      const hash = window.location.hash;
+      if (hash === '#charts-23' || hash === '#charts-studio') {
+        setReaderAnchor(hash === '#charts-studio' ? 'vol3-four-windows' : 'charts-23');
         setActiveReaderVolumeId('vol3');
       }
     };
@@ -142,7 +144,7 @@ export default function App() {
   const handleCloseVolumeReader = useCallback(() => {
     const restoreY = savedScrollYRef.current;
     setReaderAnchor(null);
-    if (window.location.hash === '#charts-23') {
+    if (window.location.hash === '#charts-23' || window.location.hash === '#charts-studio') {
       window.history.replaceState(null, '', window.location.pathname + window.location.search);
     }
     setActiveReaderVolumeId(null);
@@ -220,18 +222,6 @@ export default function App() {
                 onReadFullVolume={handleOpenVolumeReader}
               />
               <ChapterDwell />
-              {volume.id === 'vol3' && (
-                <>
-                  {/* Volume 3 companions: performance charts 2–4 and the 23 live charts roster */}
-                  <ChartsStudioSheet
-                    theme={theme}
-                    data={data}
-                    loading={loading}
-                    error={error}
-                    onRetry={retry}
-                  />
-                </>
-              )}
               {volume.id === 'vol4' && (
                 <>
                   {/* Volume 4 companion: Engine 1 clustering point cloud */}

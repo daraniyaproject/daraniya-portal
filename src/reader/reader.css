@@ -211,3 +211,14 @@ h1, h2, h3, h4 { text-wrap: pretty; text-wrap: balance; }
 .rc-roster-head { margin: 0; }
 .rc-roster .rc-chart { margin-top: 14px; }
 #vol3-monthly, #vol3-equity-path { scroll-margin-top: 72px; }
+
+/* ---------- Volume 3 window comparison (studio chart 3, moved into the reader) ---------- */
+#vol3-four-windows, #vol3-window-comparison { scroll-margin-top: 72px; }
+.rc-wincompare { margin-top: 14px; }
+.rc-wincompare-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; }
+.rc-chips button[aria-pressed='true'] { background: #0f172a; color: #fff; border-color: transparent; box-shadow: 0 4px 10px -4px rgba(15, 23, 42, .6); }
+.dark .rc-chips button[aria-pressed='true'] { background: linear-gradient(180deg, #e6c75c, #c9a12c); color: #070B14; box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 4px 12px -4px rgba(212,175,55,.6); }
+.rc-wincompare-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--rc-soft); }
+.rc-wincompare-legend span { display: inline-flex; align-items: center; gap: 6px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.rc-wincompare-legend i { width: 9px; height: 9px; border-radius: 2px; flex-shrink: 0; }
+.rc-wincompare > div:last-child { min-width: 0; }

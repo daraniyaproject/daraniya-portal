@@ -29,7 +29,7 @@ export function WindowCards({ data }: { data: DaraniyaDatasets | null }) {
     };
   });
   return (
-    <div className="rc-windows" data-window-cards="true">
+    <div id="vol3-four-windows" className="rc-windows" data-window-cards="true">
       {windows.map((win) => (
         <div key={win.key} className="rc rc-window">
           <div className="rc-window-top">

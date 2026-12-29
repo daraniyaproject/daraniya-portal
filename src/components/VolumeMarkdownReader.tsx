@@ -36,6 +36,7 @@ import { rehypeCloudSlot, rehypeTableTitles } from '../reader/rehypeSlots';
 import { TableChart, type TablePeriod } from '../reader/TableChart';
 import { CombinedEquityChart, UnifiedMonthlyChart } from '../reader/Vol3MergedCharts';
 import { ReaderRoster, WindowCards, type ReaderRosterData } from '../reader/ReaderRoster';
+import { ReaderWindowComparison } from '../reader/ReaderWindowComparison';
 import type { DaraniyaDatasets } from '../data/types';
 
 const CloudContext = createContext<ReactNode>(null);
@@ -793,6 +794,7 @@ const MarkdownArticleBody = memo(function MarkdownArticleBody({
           return (
             <>
               <WindowCards data={roster?.data ?? null} />
+              <ReaderWindowComparison vol3={roster?.data?.vol3 ?? null} />
               {chart}
             </>
           );
