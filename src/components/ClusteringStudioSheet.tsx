@@ -19,6 +19,7 @@ interface ClusteringStudioSheetProps {
   loading: boolean;
   error: string | null;
   onRetry: () => void;
+  embedded?: boolean;
 }
 
 type ScatterViewMode = '3d' | '2d';
@@ -29,6 +30,7 @@ export function ClusteringStudioSheet({
   loading,
   error,
   onRetry,
+  embedded = false,
 }: ClusteringStudioSheetProps) {
   const [viewMode, setViewMode] = useState<ScatterViewMode>('3d');
   const [colorMode, setColorMode] = useState<ScatterColorMode>('cluster');
@@ -132,69 +134,76 @@ export function ClusteringStudioSheet({
 
   return (
     <section
-      id="clustering-studio"
-      className="sticky top-0 z-[60] sticky-sheet min-h-[100dvh] w-full rounded-t-[2rem] border-t border-slate-300/80 dark:border-slate-700/60 bg-[#ffffff] dark:bg-[#070B14] pt-20 pb-10 flex flex-col justify-center"
+      id={embedded ? 'reader-cluster-3d' : 'clustering-studio'}
+      className={
+        embedded
+          ? 'scroll-mt-20 my-8 -mx-1 sm:mx-0 rounded-2xl border border-violet-300/70 dark:border-violet-400/30 bg-white dark:bg-[#070B14] p-2.5 sm:p-5'
+          : 'sticky top-0 z-[60] sticky-sheet min-h-[100dvh] w-full rounded-t-[2rem] border-t border-slate-300/80 dark:border-slate-700/60 bg-[#ffffff] dark:bg-[#070B14] pt-20 pb-10 flex flex-col justify-center'
+      }
     >
-      <div className="mx-auto w-full max-w-[1380px] px-4 sm:px-6 lg:px-8 space-y-5">
+      <div className={`flex flex-col mx-auto w-full max-w-[1380px] gap-3 sm:gap-5 ${embedded ? '' : 'px-3 sm:px-6 lg:px-8'}`}>
         {/* Quiet Unboxed Header Row + 3D / 2D View Switcher */}
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-slate-200/80 dark:border-slate-800/80 pb-4">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-3 border-b border-slate-200/80 dark:border-slate-800/80 pb-4">
           <div className="space-y-1.5 text-right">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
               <span className="font-semibold text-slate-900 dark:text-[#D4AF37]">
-                نمودار ۱ · استودیوی خوشه‌بندی موتور ۱
+                نمودار سه‌بعدی · استودیوی خوشه‌بندی موتور ۱
               </span>
-              <span aria-hidden="true">·</span>
-              <span className="font-mono tabular-nums" dir="ltr">
-                web_data.json · 1,828 Trades · InstancedMesh
+              <span aria-hidden="true" className="hidden sm:inline">·</span>
+              <span className="hidden sm:inline font-mono tabular-nums" dir="ltr"> web_data.json · 1,828 Trades · InstancedMesh
               </span>
-              <span aria-hidden="true">·</span>
-              <span className="font-mono tabular-nums" dir="ltr">
-                PCA EVR {evrPct}
+              <span aria-hidden="true" className="hidden sm:inline">·</span>
+              <span className="hidden sm:inline font-mono tabular-nums" dir="ltr"> PCA EVR {evrPct}
               </span>
             </div>
             <h2 className="text-[clamp(1.45rem,2.4vw,2.1rem)] font-extrabold text-slate-950 dark:text-white [text-wrap:balance]">
-              ابر نقطه‌ای ۱٬۸۲۸ معاملهٔ واقعی موتور ۱
-            </h2>
+              ابر نقطه‌ای ۱٬۸۲۸ معاملهٔ واقعی موتور{'\u00A0'}۱
+          </h2>
+          {embedded && (
+            <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+              این نما همهٔ ۱٬۸۲۸ معامله را نشان می‌دهد و سود و زیان هر معامله روی محور ارتفاع آمده است. برای دیدن نقشهٔ تختِ PC1 و PC2 که در متن آمده، «نمای دوبعدی» را بزنید.
+            </p>
+          )}
           </div>
 
           {/* 3D vs 2D (PC1 × PC2) Toggle */}
           <div
             role="tablist"
             aria-label="حالت نمایش ابر نقطه‌ای"
-            className="flex items-center gap-1 rounded-xl bg-slate-200/75 dark:bg-slate-900/90 border border-slate-300/60 dark:border-slate-800 p-1 self-start lg:self-auto"
+            className="grid grid-cols-2 w-full sm:w-auto items-center gap-1 rounded-xl bg-slate-200/75 dark:bg-slate-900/90 border border-slate-300/60 dark:border-slate-700 p-1 self-start lg:self-auto !flex-nowrap"
           >
             <button
               type="button"
               role="tab"
               aria-selected={viewMode === '3d'}
               onClick={() => setViewMode('3d')}
-              className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`rounded-lg px-3 py-2 text-xs sm:text-sm font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 viewMode === '3d'
-                  ? 'bg-white dark:bg-[#11192B] text-slate-950 dark:text-[#D4AF37] shadow-xs'
+                  ? 'bg-slate-950 dark:bg-[#D4AF37] text-white dark:text-[#070B14] shadow-xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-slate-100'
               }`}
             >
-              نمای سه‌بعدی (WebGL)
+              نمای سه‌بعدی
             </button>
             <button
               type="button"
               role="tab"
               aria-selected={viewMode === '2d'}
               onClick={() => setViewMode('2d')}
-              className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`rounded-lg px-3 py-2 text-xs sm:text-sm font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 viewMode === '2d'
-                  ? 'bg-white dark:bg-[#11192B] text-slate-950 dark:text-[#D4AF37] shadow-xs'
+                  ? 'bg-slate-950 dark:bg-[#D4AF37] text-white dark:text-[#070B14] shadow-xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-slate-100'
               }`}
             >
-              نمای دوبعدی (PC1 × PC2)
+              <>نمای دوبعدی <bdi dir="ltr" className="whitespace-nowrap font-mono text-[11px]">PC1×PC2</bdi></>
             </button>
           </div>
         </div>
 
         {/* Live Filtered Quantitative KPI Bar (Strictly Right-Aligned in RTL) */}
         {filteredSummary && (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 rounded-2xl border border-slate-200/80 dark:border-slate-800/80 bg-slate-50/70 dark:bg-[#0b1120] p-3.5">
+          <div className="order-3 lg:order-none grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 rounded-2xl border border-slate-200/80 dark:border-slate-800/80 bg-slate-50/70 dark:bg-[#0b1120] p-3.5">
             <div className="text-right space-y-0.5">
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
                 معاملات فعال
@@ -267,7 +276,7 @@ export function ClusteringStudioSheet({
         )}
 
         {/* Interactive Filter Controls Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="order-2 lg:order-none flex flex-wrap items-center justify-between gap-3">
           {/* Color Mode & Period Filters */}
           <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2.5">
             {/* Color Mode Segmented Control */}
@@ -382,6 +391,7 @@ export function ClusteringStudioSheet({
           </div>
         </div>
 
+        <div className="order-1 lg:order-none min-w-0 empty:hidden">
         {/* Loading / Error / Scatter Viewport */}
         {loading && (
           <div className="h-[430px] sm:h-[510px] w-full rounded-2xl border border-slate-200/80 dark:border-slate-800/80 shimmer-bar flex items-center justify-center">
@@ -416,14 +426,15 @@ export function ClusteringStudioSheet({
             sceneKey={`scatter-${webData?.trades.length ?? 0}`}
             builder={builder}
             theme={theme}
-            cameraPosition={[8.6, 5.8, 9.6]}
-            cameraTarget={[0, 0.55, 0]}
+            cameraPosition={[8.2, 5.2, 10.0]}
+            cameraTarget={[0.6, 0.2, 0.6]}
             fov={42}
             minDistance={4.5}
             maxDistance={26}
             autoRotateDefault={false}
             ariaLabel="نمودار سه‌بعدی ابر نقطه‌ای ۱٬۸۲۸ معامله موتور ۱"
-            className="h-[420px] sm:h-[500px] lg:h-[530px]"
+            className="scatter-3d-viewport"
+            onFallback2D={() => setViewMode('2d')}
             tooltip={
               hoveredTrade
                 ? {
@@ -473,25 +484,28 @@ export function ClusteringStudioSheet({
           />
         )}
 
+        </div>
+
         {/* Axis Explanation Footnote */}
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+        <div className="order-4 lg:order-none flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
           <span>
             {viewMode === '3d' ? (
               <>
-                محورهای فضا: <span className="font-mono" dir="ltr">X = PC1</span> ·{' '}
-                <span className="font-mono" dir="ltr">Y = PnL (R)</span> (معاملات برنده بالای صفحهٔ شیشه‌ای صفر، بازنده‌ها زیر آن) ·{' '}
-                <span className="font-mono" dir="ltr">Z = PC2</span>
+                محورهای فضا: <bdi dir="ltr" className="font-mono whitespace-nowrap">X = PC1</bdi> ·{' '}
+                <bdi dir="ltr" className="font-mono whitespace-nowrap">Y = Net R</bdi> ·{' '}
+                <bdi dir="ltr" className="font-mono whitespace-nowrap">Z = PC2</bdi>
+                <span className="block mt-1">معاملات برنده بالای صفحهٔ شیشه‌ای صفر و بازنده‌ها زیر آن هستند.</span>
               </>
             ) : (
               <>
-                تصویر دوبعدی مؤلفه‌های اصلی: <span className="font-mono" dir="ltr">X = PC1</span> ·{' '}
-                <span className="font-mono" dir="ltr">Y = PC2</span> با نشانگر مراکز خوشه‌ها (km4_centroids)
+                تصویر دوبعدی مؤلفه‌های اصلی: <bdi dir="ltr" className="font-mono whitespace-nowrap">X = PC1</bdi> ·{' '}
+                <bdi dir="ltr" className="font-mono whitespace-nowrap">Y = PC2</bdi> با نشانگر مراکز خوشه‌ها
               </>
             )}
           </span>
           <span>
             {viewMode === '3d'
-              ? 'مکعب‌های بلوری نشانگر معاملات و هرم‌های تیتانیومی دقیقاً بر مراکز خوشه‌ها (km4_centroids) نشسته‌اند'
+              ? 'مکعب‌های بلوری نشانگر معاملات و هرم‌های تیتانیومی دقیقاً بر مراکز خوشه‌ها نشسته‌اند'
               : 'برای بررسی دقیق هر معامله، نشانگر را روی نقاط حرکت دهید'}
           </span>
         </div>

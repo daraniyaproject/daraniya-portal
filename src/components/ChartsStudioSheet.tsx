@@ -1,3 +1,4 @@
+import { glueTail } from '../reader/glue';
 import { useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import type { DaraniyaDatasets, ThemeMode } from '../data/types';
@@ -86,7 +87,7 @@ export function ChartsStudioSheet({
               </span>
             </div>
             <h2 className="text-[clamp(1.45rem,2.4vw,2.1rem)] font-extrabold text-slate-950 dark:text-white [text-wrap:balance]">
-              {currentTabMeta.label}
+              {glueTail(currentTabMeta.label)}
             </h2>
             <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400">
               {currentTabMeta.subtitle}

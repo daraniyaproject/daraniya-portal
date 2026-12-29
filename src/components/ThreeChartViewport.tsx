@@ -20,6 +20,7 @@ interface ThreeChartViewportProps {
   autoRotateDefault?: boolean;
   autoRotateSpeed?: number;
   ariaLabel: string;
+  onFallback2D?: () => void;
   className?: string;
   tooltip?: {
     screenX: number;
@@ -41,6 +42,7 @@ export function ThreeChartViewport({
   autoRotateDefault = false,
   autoRotateSpeed = 0.4,
   ariaLabel,
+  onFallback2D,
   className = '',
   tooltip = null,
 }: ThreeChartViewportProps) {
@@ -55,44 +57,84 @@ export function ThreeChartViewport({
   const [autoRotate, setAutoRotate] = useState(autoRotateDefault);
   const [wheelZoom, setWheelZoom] = useState(false);
   const [contextLost, setContextLost] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [near, setNear] = useState(false);
 
   builderRef.current = builder;
   themeRef.current = theme;
   camRef.current = cameraPosition;
   targetRef.current = cameraTarget;
 
+  // Create the WebGL context only when the chart is about to be seen.
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || near) return;
+    const check = () => {
+      const r = el.getBoundingClientRect();
+      if (r.top < window.innerHeight + 1200 && r.bottom > -1200) setNear(true);
+    };
+    check();
+    window.addEventListener('scroll', check, { passive: true });
+    window.addEventListener('resize', check);
+    return () => {
+      window.removeEventListener('scroll', check);
+      window.removeEventListener('resize', check);
+    };
+  }, [near]);
+
   useEffect(() => {
     const mount = mountRef.current;
-    if (!mount) return;
+    if (!mount || !near) return;
 
     setWheelZoom(false);
     setAutoRotate(autoRotateDefault);
     setContextLost(false);
+    setFailed(false);
 
-    const controller = createSceneRuntime({
-      container: mount,
-      theme: themeRef.current,
-      cameraPosition: camRef.current,
-      cameraTarget: targetRef.current,
-      fov,
-      autoRotate: autoRotateDefault,
-      autoRotateSpeed,
-      minDistance,
-      maxDistance,
-      maxPolarAngle,
-      enableZoom: false,
-      build: (ctx) => builderRef.current(ctx),
-      onContextLost: () => setContextLost(true),
-      onContextRestored: () => setContextLost(false),
-    });
+    let controller: SceneRuntimeController | null = null;
+    let recoverTimer = 0;
+    try {
+      controller = createSceneRuntime({
+        container: mount,
+        theme: themeRef.current,
+        cameraPosition: camRef.current,
+        cameraTarget: targetRef.current,
+        fov,
+        autoRotate: autoRotateDefault,
+        autoRotateSpeed,
+        minDistance,
+        maxDistance,
+        maxPolarAngle,
+        enableZoom: false,
+        build: (ctx) => builderRef.current(ctx),
+        onContextLost: () => {
+          setContextLost(true);
+          // Phones do not always restore a lost context by themselves.
+          recoverTimer = window.setTimeout(() => {
+            if (attempt < 2) setAttempt((n) => n + 1);
+            else setFailed(true);
+          }, 2500);
+        },
+        onContextRestored: () => {
+          window.clearTimeout(recoverTimer);
+          setContextLost(false);
+        },
+        onError: () => setFailed(true),
+      });
+    } catch {
+      mount.innerHTML = '';
+      setFailed(true);
+    }
 
     controllerRef.current = controller;
 
     return () => {
-      controller.dispose();
+      window.clearTimeout(recoverTimer);
+      controller?.dispose();
       controllerRef.current = null;
     };
-  }, [sceneKey, fov, minDistance, maxDistance, maxPolarAngle, autoRotateDefault, autoRotateSpeed]);
+  }, [near, attempt, sceneKey, fov, minDistance, maxDistance, maxPolarAngle, autoRotateDefault, autoRotateSpeed]);
 
   useEffect(() => {
     controllerRef.current?.setTheme(theme);
@@ -134,7 +176,9 @@ export function ThreeChartViewport({
       {/* Isolated WebGL canvas container */}
       <div
         ref={mountRef}
-        className="h-full w-full cursor-grab active:cursor-grabbing"
+        dir="ltr"
+        data-scatter-3d="true"
+        className="absolute inset-0 cursor-grab active:cursor-grabbing"
       />
 
       {/* Crisp Persian RTL Raycaster Tooltip (solid/rgba surface, zero backdrop-filter over WebGL) */}
@@ -148,21 +192,44 @@ export function ThreeChartViewport({
       )}
 
       {/* WebGL Context Lost Graceful Fallback */}
-      {contextLost && (
+      {contextLost && !failed && (
         <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-2 bg-[#eef3fa]/95 dark:bg-[#070b14]/95 px-6 text-center">
           <p className="text-sm font-medium text-slate-800 dark:text-slate-200">
             ارتباط گرافیکی نمودار سه‌بعدی موقتاً قطع شد.
           </p>
           <p className="text-xs text-slate-600 dark:text-slate-400">
-            در حال بازیابی خودکار صحنهٔ WebGL…
+            در حال بازیابی خودکار صحنه…
           </p>
         </div>
       )}
 
+      {failed && (
+        <div role="alert" data-webgl-error="true" className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 bg-[#eef3fa] dark:bg-[#070b14] px-6 text-center">
+          <p className="text-base font-bold text-slate-900 dark:text-white">
+            نمودار سه‌بعدی در این مرورگر اجرا نشد
+          </p>
+          <p className="max-w-sm text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+            مرورگر یا دستگاه شما اکنون از شتاب‌دهندهٔ گرافیکی WebGL 2 پشتیبانی نمی‌کند یا آن را خاموش کرده است. همین داده‌ها را می‌توانید در نمای دوبعدی ببینید.
+          </p>
+          <div className="flex flex-wrap justify-center gap-2">
+            <button type="button" onClick={() => setAttempt((n) => n + 1)} className="rounded-lg border border-slate-400 dark:border-slate-600 px-4 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100 cursor-pointer">
+              تلاش دوباره
+            </button>
+            {onFallback2D && (
+              <button type="button" onClick={onFallback2D} className="rounded-lg bg-slate-900 dark:bg-[#D4AF37] px-4 py-2 text-xs font-semibold text-white dark:text-[#070B14] cursor-pointer">
+                نمایش نمای دوبعدی
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+
       {/* Compact Bottom Camera Dock */}
       <div className="pointer-events-none absolute inset-x-3 bottom-3 z-10 flex flex-wrap items-center justify-between gap-2">
-        <span className="pointer-events-auto select-none rounded-lg bg-white/90 dark:bg-slate-950/85 px-2.5 py-1.5 text-[11px] font-medium text-slate-700 dark:text-slate-300 border border-slate-200/80 dark:border-slate-800/90 whitespace-nowrap">
-          چرخش سه‌بعدی با لمس یا ماوس · لمس نقاط برای جزئیات
+        <span className="pointer-events-none select-none rounded-lg bg-white/85 dark:bg-slate-950/80 px-2.5 py-1.5 text-[11px] font-medium text-slate-700 dark:text-slate-300 border border-slate-200/80 dark:border-slate-800/90">
+          <span className="sm:hidden">با یک انگشت بچرخانید</span>
+          <span className="hidden sm:inline">چرخش سه‌بعدی با لمس یا ماوس · لمس نقاط برای جزئیات</span>
         </span>
 
         <div className="pointer-events-auto flex items-center gap-1 rounded-lg bg-white/90 dark:bg-slate-950/85 p-1 border border-slate-200/80 dark:border-slate-800/90">
@@ -171,7 +238,7 @@ export function ThreeChartViewport({
             onClick={toggleWheelZoom}
             title={wheelZoom ? 'قفل زوم اسکرول (اسکرول آزاد صفحه)' : 'فعال‌سازی زوم با اسکرول ماوس'}
             aria-label={wheelZoom ? 'قفل زوم اسکرول' : 'فعال‌سازی زوم با اسکرول ماوس'}
-            className={`inline-flex h-7 items-center gap-1 rounded-md px-2 text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+            className={`hidden sm:inline-flex h-7 items-center gap-1 rounded-md px-2 text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
               wheelZoom
                 ? 'bg-cyan-500/20 text-cyan-700 dark:text-cyan-300'
                 : 'text-slate-700 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800'

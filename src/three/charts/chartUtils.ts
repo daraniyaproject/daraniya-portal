@@ -100,6 +100,7 @@ export function createBillboardLabel(
     scaleX?: number;
     scaleY?: number;
     maxAnisotropy?: number;
+    onTop?: boolean;
   } = {},
 ): { sprite: THREE.Sprite; texture: THREE.CanvasTexture } {
   const {
@@ -140,6 +141,7 @@ export function createBillboardLabel(
 
     ctx.fillStyle = textColor;
     ctx.font = `600 ${fontSize}px "IBM Plex Mono", monospace`;
+    ctx.direction = 'ltr';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(text, width / 2, height / 2 + 2);
@@ -153,9 +155,13 @@ export function createBillboardLabel(
     map: texture,
     transparent: true,
     depthWrite: false,
+    depthTest: !options.onTop,
+    fog: false,
+    toneMapped: !options.onTop,
   });
   const sprite = new THREE.Sprite(material);
   sprite.scale.set(scaleX, scaleY, 1);
+  if (options.onTop) sprite.renderOrder = 20;
 
   return { sprite, texture };
 }

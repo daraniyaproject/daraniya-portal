@@ -142,99 +142,58 @@ export function createClusteringScatterBuilder(
       opacity: 0.85,
     });
 
-    root.add(
-      new THREE.LineSegments(
-        new THREE.BufferGeometry().setFromPoints([
-          new THREE.Vector3(-half, 0.018, 0),
-          new THREE.Vector3(half, 0.018, 0),
-        ]),
-        pc1AxisMat,
-      ),
-    );
-    root.add(
-      new THREE.LineSegments(
-        new THREE.BufferGeometry().setFromPoints([
-          new THREE.Vector3(0, 0.018, -half),
-          new THREE.Vector3(0, 0.018, half),
-        ]),
-        pc2AxisMat,
-      ),
-    );
-    root.add(
-      new THREE.LineSegments(
-        new THREE.BufferGeometry().setFromPoints([
-          new THREE.Vector3(0, -2.0, 0),
-          new THREE.Vector3(0, 4.45, 0),
-        ]),
-        yAxisMat,
-      ),
-    );
+    // Axes run along the front edges of the box so their numeric labels are
+    // never buried inside the cloud. Camera starts at (+x, +y, +z).
+    const narrow = renderer.domElement.clientWidth < 600;
+    // Size labels in screen pixels at the fitted camera distance.
+    const pxPerUnit = (renderer.domElement.clientHeight / (2 * Math.tan((camera.fov * Math.PI) / 360))) / camera.position.length();
+    const roomy = (narrow ? 17 : 19) / pxPerUnit / 0.42;
+    const microScale = narrow ? 1.9 : 1.45;
+    const addAxis = (a: THREE.Vector3, b: THREE.Vector3, mat: THREE.LineBasicMaterial) => {
+      const line = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints([a, b]), mat);
+      line.renderOrder = 5;
+      root.add(line);
+    };
+    addAxis(new THREE.Vector3(-half, 0.018, 0), new THREE.Vector3(half, 0.018, 0), pc1AxisMat);
+    addAxis(new THREE.Vector3(0, 0.018, -half), new THREE.Vector3(0, 0.018, half), pc2AxisMat);
 
-    const axisLabels = [
-      { text: 'PC1 →', pos: [5.6, 0.36, 0] as const, border: 'rgba(56,189,248,0.85)' },
-      { text: 'PC2 →', pos: [0, 0.36, 5.6] as const, border: 'rgba(167,139,250,0.85)' },
-      { text: 'PnL (R) ↑', pos: [0, 4.55, 0] as const, border: 'rgba(212,175,55,0.9)' },
-      { text: 'DATUM Y = 0R', pos: [-4.85, 0.25, 5.1] as const, border: 'rgba(148,163,184,0.65)' },
-    ];
-    for (const al of axisLabels) {
-      const { sprite, texture } = createBillboardLabel(al.text, {
-        borderColor: al.border,
-        fontSize: 28,
-        scaleX: al.text.length > 9 ? 1.25 : 1.05,
-        scaleY: 0.36,
-        maxAnisotropy: maxAniso,
+    const addLabel = (text: string, pos: [number, number, number], border: string, w: number, textColor: string) => {
+      const pxH = 64;
+      const pxW = Math.max(96, text.length * 26 + 36);
+      const hWorld = 0.42 * w * roomy;
+      const { sprite, texture } = createBillboardLabel(text, {
+        textColor, borderColor: border, fontSize: 38, width: pxW, height: pxH,
+        scaleX: (hWorld * pxW) / pxH, scaleY: hWorld, maxAnisotropy: maxAniso, onTop: true,
       });
-      sprite.position.set(al.pos[0], al.pos[1], al.pos[2]);
+      sprite.position.set(pos[0], pos[1], pos[2]);
       createdTextures.push(texture);
       root.add(sprite);
-    }
+    };
 
-    // Crisp numeric axis ticks along PC1, PC2, and PnL (R)
-    const pcaTicks = [-4, -2, 2, 4];
-    for (const val of pcaTicks) {
+    const K = 1.15;
+    const YK = narrow ? 1.25 : 0.82;
+    const YMAX = narrow ? 6.6 : 4.8;
+    const front = narrow ? 4.8 : half;
+    const side = narrow ? 4.6 : half;
+    const out = narrow ? 0.9 : 0.75;
+    const yx = narrow ? -4.6 : -side;
+    const yz = narrow ? 1 : side;
+    addAxis(new THREE.Vector3(-side, 0.03, front), new THREE.Vector3(side, 0.03, front), pc1AxisMat);
+    addAxis(new THREE.Vector3(side, 0.03, -front), new THREE.Vector3(side, 0.03, front), pc2AxisMat);
+    addAxis(new THREE.Vector3(yx, -1.7, yz), new THREE.Vector3(yx, 4 * YK + 0.8, yz), yAxisMat);
+    addLabel('PC1 (X)', [narrow ? -0.8 : -1.2, -1.0 * roomy, front + out], 'rgba(56,189,248,0.95)', 1.05, '#7dd3fc');
+    addLabel('PC2 (Z)', narrow ? [side - 1.6, 0.6 * roomy, -front - 3.4] : [side + out, -1.1 * roomy, -2.4], 'rgba(167,139,250,0.95)', 1.05, '#c4b5fd');
+    addLabel('Net R (Y)', [yx + (narrow ? 0.7 : 0.4) * roomy, 4 * YK + (narrow ? 0.65 : 0.8) * roomy, yz], 'rgba(212,175,55,0.95)', 1.05, '#f3d77a');
+
+    for (const val of narrow ? [-4, 0, 4] : [-4, -2, 0, 2, 4]) {
       const lbl = val > 0 ? `+${val}` : `${val}`;
-      const xTick = createBillboardLabel(lbl, {
-        borderColor: 'rgba(56,189,248,0.48)',
-        fontSize: 26,
-        width: 112,
-        height: 58,
-        scaleX: 0.5,
-        scaleY: 0.26,
-        maxAnisotropy: maxAniso,
-      });
-      xTick.sprite.position.set(val * 1.15, 0.18, 0.34);
-      createdTextures.push(xTick.texture);
-      root.add(xTick.sprite);
-
-      const zTick = createBillboardLabel(lbl, {
-        borderColor: 'rgba(167,139,250,0.48)',
-        fontSize: 26,
-        width: 112,
-        height: 58,
-        scaleX: 0.5,
-        scaleY: 0.26,
-        maxAnisotropy: maxAniso,
-      });
-      zTick.sprite.position.set(0.34, 0.18, val * 1.15);
-      createdTextures.push(zTick.texture);
-      root.add(zTick.sprite);
+      addLabel(lbl, [val * K, 0, front + out], 'rgba(56,189,248,0.7)', 0.95, '#bae6fd');
+      addLabel(lbl, [side + out, 0, val * K], 'rgba(167,139,250,0.7)', 0.95, '#ddd6fe');
     }
-
-    const rTicks = [-1, 1, 2, 3, 4];
-    for (const rVal of rTicks) {
+    for (const rVal of narrow ? [2, 4] : [-2, 0, 2, 4]) {
       const lbl = rVal > 0 ? `+${rVal}R` : `${rVal}R`;
-      const yTick = createBillboardLabel(lbl, {
-        borderColor: rVal > 0 ? 'rgba(16,185,129,0.58)' : 'rgba(244,63,94,0.58)',
-        fontSize: 26,
-        width: 124,
-        height: 58,
-        scaleX: 0.56,
-        scaleY: 0.26,
-        maxAnisotropy: maxAniso,
-      });
-      yTick.sprite.position.set(-0.44, rVal * 0.82, 0);
-      createdTextures.push(yTick.texture);
-      root.add(yTick.sprite);
+      const border = rVal > 0 ? 'rgba(16,185,129,0.85)' : rVal < 0 ? 'rgba(244,63,94,0.85)' : 'rgba(148,163,184,0.9)';
+      addLabel(lbl, [yx, rVal * YK, yz], border, 0.95, '#f8fafc');
     }
 
     // --- 2. Four Machined Titanium Centroid Pyramids at Exact km4_centroids ---
@@ -343,13 +302,19 @@ export function createClusteringScatterBuilder(
         fontSize: 38,
         width: 136,
         height: 80,
-        scaleX: 0.62,
-        scaleY: 0.36,
+        scaleX: 0.85 * roomy,
+        scaleY: 0.5 * roomy,
         maxAnisotropy: maxAniso,
+        onTop: true,
       });
-      sprite.position.y = 3.74;
+      sprite.position.y = narrow ? 1.2 : 3.75;
       createdTextures.push(texture);
       grp.add(sprite);
+      if (narrow) {
+        // Cluster tags sit just above their pyramids; the tall crowns are omitted.
+        filament.visible = crown.visible = crownAura.visible = false;
+        grp.children.forEach((c) => { if (c !== sprite) c.scale.multiplyScalar(1.0); });
+      }
 
       centroidBeacons.push({ group: grp, ring: baseRing, pyramid, clusterIdx: idx });
     });
@@ -357,7 +322,7 @@ export function createClusteringScatterBuilder(
     // --- 3. 1,828 Glossy Instanced Crystal Micro-Cubes (THREE.InstancedMesh) ---
     const trades = webData.trades;
     const count = trades.length;
-    const microCubeGeo = new THREE.BoxGeometry(0.115, 0.115, 0.115);
+    const microCubeGeo = new THREE.BoxGeometry(0.115 * microScale, 0.115 * microScale, 0.115 * microScale);
     const microCubeMat = new THREE.MeshPhysicalMaterial({
       color: 0xffffff,
       roughness: 0.1,
@@ -381,7 +346,7 @@ export function createClusteringScatterBuilder(
     for (let i = 0; i < count; i++) {
       const [pc1, pc2, , , , netR] = trades[i];
       const x = THREE.MathUtils.clamp(pc1 * 1.15, -6.2, 6.2);
-      const y = THREE.MathUtils.clamp(netR * 0.82, -2.4, 4.8);
+      const y = THREE.MathUtils.clamp(netR * YK, -2.6, YMAX);
       const z = THREE.MathUtils.clamp(pc2 * 1.15, -6.2, 6.2);
       tradePositions[i * 3] = x;
       tradePositions[i * 3 + 1] = y;
@@ -577,7 +542,9 @@ export function createClusteringScatterBuilder(
       }
     };
 
-    const onPointerLeave = () => {
+    const onPointerLeave = (e: PointerEvent) => {
+      // Touch lifts fire pointerleave right away; keep the tapped tooltip open.
+      if (e.pointerType === 'touch') return;
       if (hoveredIndex !== null) {
         const prev = hoveredIndex;
         hoveredIndex = null;

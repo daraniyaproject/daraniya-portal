@@ -61,6 +61,7 @@ export interface SceneRuntimeOptions {
   build: SceneBuilder;
   onContextLost?: () => void;
   onContextRestored?: () => void;
+  onError?: (message: string) => void;
 }
 
 export interface SceneRuntimeController {
@@ -116,6 +117,7 @@ export function createSceneRuntime(options: SceneRuntimeOptions): SceneRuntimeCo
     build,
     onContextLost,
     onContextRestored,
+    onError,
   } = options;
 
   const isSoftwareGl = detectSoftwareGl();
@@ -123,18 +125,62 @@ export function createSceneRuntime(options: SceneRuntimeOptions): SceneRuntimeCo
     typeof window !== 'undefined' &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  const width = Math.max(container.clientWidth, 300);
-  const height = Math.max(container.clientHeight, 260);
+  const width = Math.max(container.clientWidth || 300, 120);
+  const height = Math.max(container.clientHeight || 260, 120);
+  const isMobile =
+    window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 768;
+
+  // Pull the camera back on narrow (portrait) viewports so the whole cloud
+  // and its axes stay inside the frame.
+  const baseOffset = new THREE.Vector3(...cameraPosition).sub(new THREE.Vector3(...cameraTarget));
+  baseOffset.y *= width < 600 ? 1.05 : 0.9;
+  const narrowView = width < 600;
+  if (narrowView) baseOffset.applyAxisAngle(new THREE.Vector3(0, 1, 0), -0.25);
+  const baseDistance = baseOffset.length();
+  // Distance multiplier at which the axis box and its labels fit the frame.
+  const viewDir = baseOffset.clone().normalize();
+  const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), viewDir).normalize();
+  const up = new THREE.Vector3().crossVectors(viewDir, right).normalize();
+  const EX = narrowView ? 5.0 : 5.6, EZ = narrowView ? 4.8 : 5.8;
+  const corners: THREE.Vector3[] = [];
+  corners.push(new THREE.Vector3(-EX, 0, EZ), new THREE.Vector3(EX, -0.8, EZ), new THREE.Vector3(EX, 0, -EZ), new THREE.Vector3(0, -1.8, EZ));
+  corners.push(narrowView ? new THREE.Vector3(-4.4, 7.6, 0) : new THREE.Vector3(-5.9, 5, 5.9));
+  const fitFactor = (aspect: number) => {
+    const tanV = Math.tan((fov * Math.PI) / 360) * 0.9;
+    const tanH = Math.tan((fov * Math.PI) / 360) * aspect * (narrowView ? 0.9 : 0.95);
+    const tgt = new THREE.Vector3(...cameraTarget);
+    let d = 0;
+    for (const c of corners) {
+      const v = c.clone().sub(tgt);
+      const depth = v.dot(viewDir);
+      d = Math.max(d, depth + Math.abs(v.dot(right)) / tanH, depth + Math.abs(v.dot(up)) / tanV);
+    }
+    return Math.max(0.8, d / baseDistance);
+  };
+  let fit = fitFactor(width / height);
+  const fitted = baseOffset.clone().multiplyScalar(fit).add(new THREE.Vector3(...cameraTarget));
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(fov, width / height, 0.1, 140);
-  camera.position.set(cameraPosition[0], cameraPosition[1], cameraPosition[2]);
+  camera.position.copy(fitted);
 
   const renderer = new THREE.WebGLRenderer({
-    antialias: true,
-    powerPreference: 'high-performance',
+    antialias: !isMobile,
+    powerPreference: 'default',
     alpha: false,
+    preserveDrawingBuffer: isSoftwareGl,
   });
+  // A shader that fails to compile would leave an empty box on some phones.
+  let shaderFailed = false;
+  renderer.debug.onShaderError = () => {
+    if (shaderFailed) return;
+    shaderFailed = true;
+    window.setTimeout(() => onError?.('shader'), 0);
+  };
+  renderer.domElement.style.display = 'block';
+  renderer.domElement.style.width = '100%';
+  renderer.domElement.style.height = '100%';
+  renderer.domElement.style.touchAction = 'none';
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 1.5));
@@ -142,24 +188,28 @@ export function createSceneRuntime(options: SceneRuntimeOptions): SceneRuntimeCo
   renderer.domElement.style.width = '100%';
   renderer.domElement.style.height = '100%';
   renderer.domElement.style.display = 'block';
-  renderer.shadowMap.enabled = !isSoftwareGl;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.enabled = false;
 
   container.innerHTML = '';
   container.appendChild(renderer.domElement);
 
   // Mandatory studio environment map for metallic & crystalline PBR reflections
-  const pmremGenerator = new THREE.PMREMGenerator(renderer);
-  const roomEnv = new RoomEnvironment();
-  const envRT = pmremGenerator.fromScene(roomEnv, 0.04);
-  scene.environment = envRT.texture;
-  roomEnv.dispose();
-  pmremGenerator.dispose();
+  let envRT: THREE.WebGLRenderTarget | null = null;
+  try {
+    const pmremGenerator = new THREE.PMREMGenerator(renderer);
+    const roomEnv = new RoomEnvironment();
+    envRT = pmremGenerator.fromScene(roomEnv, 0.04);
+    scene.environment = envRT.texture;
+    roomEnv.dispose();
+    pmremGenerator.dispose();
+  } catch {
+    envRT = null;
+  }
 
   // Balanced 3-point studio lighting rig
   const keyLight = new THREE.DirectionalLight(0xfff1dc, 2.1);
   keyLight.position.set(7, 10, 8);
-  if (!isSoftwareGl) {
+  if (renderer.shadowMap.enabled) {
     keyLight.castShadow = true;
     keyLight.shadow.mapSize.set(1024, 1024);
     keyLight.shadow.camera.near = 1;
@@ -189,16 +239,19 @@ export function createSceneRuntime(options: SceneRuntimeOptions): SceneRuntimeCo
   controls.enableZoom = enableZoom;
   controls.rotateSpeed = 0.72;
   controls.minDistance = minDistance;
-  controls.maxDistance = maxDistance;
+  controls.maxDistance = maxDistance * fit;
+  controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_ROTATE };
+  // Pinch zoom is safe on touch screens; wheel zoom stays opt-in.
+  if (isMobile) controls.enableZoom = true;
   controls.maxPolarAngle = maxPolarAngle;
   controls.autoRotate = autoRotate && !isSoftwareGl && !prefersReducedMotion;
   controls.autoRotateSpeed = autoRotateSpeed;
   controls.update();
 
   // Smooth camera transition targets (cancelled on manual OrbitControls start)
-  const defaultCamPos = new THREE.Vector3(...cameraPosition);
+  const defaultCamPos = fitted.clone();
   const defaultTarget = new THREE.Vector3(...cameraTarget);
-  const desiredCamPos = new THREE.Vector3(...cameraPosition);
+  const desiredCamPos = fitted.clone();
   const desiredTarget = new THREE.Vector3(...cameraTarget);
   let cameraTransitionActive = false;
 
@@ -208,19 +261,31 @@ export function createSceneRuntime(options: SceneRuntimeOptions): SceneRuntimeCo
   controls.addEventListener('start', handleControlStart);
 
   // Build bespoke 3D scene
-  const built = build({
-    scene,
-    camera,
-    renderer,
-    controls,
-    isSoftwareGl,
-    theme: options.theme,
-  });
+  let built: BuiltSceneHandles;
+  try {
+    built = build({
+      scene,
+      camera,
+      renderer,
+      controls,
+      isSoftwareGl,
+      theme: options.theme,
+    });
+  } catch (err) {
+    controls.dispose();
+    envRT?.dispose();
+    renderer.dispose();
+    renderer.forceContextLoss();
+    renderer.domElement.remove();
+    throw err;
+  }
 
+  let currentTheme = options.theme;
   const applyThemeColors = (theme: ThemeMode) => {
+    currentTheme = theme;
     const p = THEME_PALETTE[theme];
     scene.background = new THREE.Color(p.bg);
-    scene.fog = new THREE.FogExp2(p.fog, p.fogDensity);
+    scene.fog = new THREE.FogExp2(p.fog, (p.fogDensity * 0.7) / fit);
     keyLight.color.setHex(p.keyColor);
     keyLight.intensity = p.keyIntensity;
     hemiLight.color.setHex(p.hemiSky);
@@ -234,9 +299,7 @@ export function createSceneRuntime(options: SceneRuntimeOptions): SceneRuntimeCo
 
   applyThemeColors(options.theme);
 
-  if (!isSoftwareGl) {
-    renderer.compile(scene, camera);
-  }
+  
 
   // Lifecycle & pacing (strictly paused when off-screen, covered by a higher sticky sheet, or tab hidden)
   let disposed = false;
@@ -252,7 +315,7 @@ export function createSceneRuntime(options: SceneRuntimeOptions): SceneRuntimeCo
     !disposed && isIntersecting && !isOccluded && !tabHidden && !contextLost;
 
   const computeStickyOccluded = (): boolean => {
-    const parentSection = container.closest('section');
+    const parentSection = container.closest('main > section');
     if (!parentSection) return false;
     const myRect = parentSection.getBoundingClientRect();
     let sibling = parentSection.nextElementSibling;
@@ -260,7 +323,7 @@ export function createSceneRuntime(options: SceneRuntimeOptions): SceneRuntimeCo
       if (sibling.tagName === 'SECTION') {
         const sibRect = sibling.getBoundingClientRect();
         // If a higher-z subsequent sticky sheet completely covers this sheet's viewport area, pause immediately
-        if (sibRect.top <= Math.max(myRect.top, 0) + 10) {
+        if (sibRect.top <= Math.max(myRect.top, container.getBoundingClientRect().top, 0) + 10) {
           return true;
         }
         break;
@@ -376,8 +439,22 @@ export function createSceneRuntime(options: SceneRuntimeOptions): SceneRuntimeCo
     if (disposed) return;
     const entry = entries[0];
     if (!entry) return;
+    if (entry.contentRect.width < 2 || entry.contentRect.height < 2) return;
     const w = Math.max(Math.floor(entry.contentRect.width), 120);
     const h = Math.max(Math.floor(entry.contentRect.height), 120);
+    const nextFit = fitFactor(w / h);
+    if (Math.abs(nextFit - fit) > 0.01) {
+      const k = nextFit / fit;
+      fit = nextFit;
+      controls.maxDistance = maxDistance * fit;
+      defaultCamPos.copy(baseOffset).setLength(baseDistance * fit).add(defaultTarget);
+      const off = camera.position.clone().sub(controls.target).multiplyScalar(k);
+      camera.position.copy(controls.target).add(off);
+      desiredCamPos.copy(camera.position);
+      if (scene.fog instanceof THREE.FogExp2) {
+        scene.fog.density = (THEME_PALETTE[currentTheme].fogDensity * 0.7) / fit;
+      }
+    }
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     renderer.setSize(w, h, false);
@@ -390,12 +467,12 @@ export function createSceneRuntime(options: SceneRuntimeOptions): SceneRuntimeCo
   // IntersectionObserver: ONLY visible canvases run rAF; off-screen scenes pause immediately
   const intersectionObserver = new IntersectionObserver(
     (entries) => {
-      const entry = entries[0];
+      const entry = entries[entries.length - 1];
       isIntersecting = Boolean(entry && entry.isIntersecting);
       isOccluded = computeStickyOccluded();
       syncLoopState();
     },
-    { threshold: 0.08 },
+    { threshold: 0, rootMargin: '80px 0px' },
   );
   intersectionObserver.observe(container);
 
@@ -406,11 +483,13 @@ export function createSceneRuntime(options: SceneRuntimeOptions): SceneRuntimeCo
     scrollRafId = window.requestAnimationFrame(() => {
       scrollRafId = 0;
       if (disposed) return;
-      const nextOccluded = computeStickyOccluded();
-      if (nextOccluded !== isOccluded) {
-        isOccluded = nextOccluded;
+      // Safety net: re-derive visibility from geometry so a missed
+        // observer callback can never leave the scene frozen.
+        const r = container.getBoundingClientRect();
+        isIntersecting = r.bottom > -80 && r.top < window.innerHeight + 80;
+        isOccluded = computeStickyOccluded();
+        tabHidden = document.hidden;
         syncLoopState();
-      }
     });
   };
   window.addEventListener('scroll', handleScroll, { passive: true });
@@ -490,7 +569,7 @@ export function createSceneRuntime(options: SceneRuntimeOptions): SceneRuntimeCo
     },
     setWheelZoom(enabled: boolean) {
       if (disposed) return;
-      controls.enableZoom = enabled;
+      controls.enableZoom = enabled || isMobile;
     },
     dispose() {
       if (disposed) return;
@@ -524,8 +603,10 @@ export function createSceneRuntime(options: SceneRuntimeOptions): SceneRuntimeCo
         }
       });
 
-      envRT.dispose();
+      envRT?.dispose();
       renderer.dispose();
+      // Release the GPU context now; each reader round-trip remounts the scene.
+      renderer.forceContextLoss();
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);
       }

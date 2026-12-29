@@ -1,5 +1,7 @@
 import {
+  createContext,
   isValidElement,
+  useContext,
   memo,
   useEffect,
   useMemo,
@@ -10,6 +12,7 @@ import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import {
   ArrowRight,
+  Box,
   ChevronDown,
   ChevronUp,
   List,
@@ -27,6 +30,32 @@ import {
   VOLUMES_METADATA,
 } from '../data/volumes';
 import { LuxuryArtworkStage } from './LuxuryArtworkStage';
+import { rehypePersianTypography, textOf, type HNode } from '../reader/typography';
+import { rehypeCloudSlot, rehypeTableTitles } from '../reader/rehypeSlots';
+import { TableChart } from '../reader/TableChart';
+
+const CloudContext = createContext<ReactNode>(null);
+const REMARK = [remarkGfm];
+const REHYPE_BASE = [rehypePersianTypography];
+const REHYPE_VOL3 = [rehypeTableTitles, rehypePersianTypography];
+const REHYPE_VOL4 = [rehypeCloudSlot, rehypePersianTypography];
+
+function CloudSlot() {
+  return <>{useContext(CloudContext)}</>;
+}
+
+function jumpToCloud() {
+  document.getElementById('reader-cluster-3d')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+const onlyEls = (n?: HNode) => (n?.children ?? []).filter((c) => c.type === 'element');
+const clean = (s: string) => s.replace(/\u00a0/g, ' ').trim();
+
+function reactChildren(node: ReactNode): ReactNode[] {
+  if (!isValidElement<{ children?: ReactNode }>(node)) return [];
+  const c = node.props.children;
+  return (Array.isArray(c) ? c : [c]).filter((x) => isValidElement(x));
+}
 
 interface VolumeMarkdownReaderProps {
   volumeId: VolumeId;
@@ -34,6 +63,7 @@ interface VolumeMarkdownReaderProps {
   onToggleTheme: () => void;
   onBack: () => void;
   onSelectVolume: (nextId: VolumeId) => void;
+  cloud?: ReactNode;
 }
 
 interface TocHeading {
@@ -121,6 +151,7 @@ export function VolumeMarkdownReader({
   onToggleTheme,
   onBack,
   onSelectVolume,
+  cloud,
 }: VolumeMarkdownReaderProps) {
   const [markdown, setMarkdown] = useState<string | null>(
     () => markdownCache.get(volumeId) ?? null,
@@ -348,7 +379,7 @@ export function VolumeMarkdownReader({
       </header>
 
       {/* Main Reader Grid: Sticky TOC Sidebar + Full Original Markdown Article */}
-      <div className="mx-auto max-w-[1380px] px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
+      <div className="md-outer mx-auto max-w-[1380px] px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
         <div className="grid grid-cols-1 lg:grid-cols-12 items-start gap-8 lg:gap-10">
           {/* Sticky Table of Contents Sidebar (Desktop) */}
           <aside className="hidden lg:block lg:col-span-3 sticky top-20">
@@ -454,8 +485,17 @@ export function VolumeMarkdownReader({
                 alt={`تصویر استودیویی ${volumeMeta.numberFa}: ${volumeMeta.title}`}
                 caption={`${volumeMeta.numberFa} · ${volumeMeta.title}`}
                 accentHex={accentHex}
-                priority
-              />
+                priority />
+            {volumeId === 'vol4' && cloud && !loading && !error && (
+              <button
+                type="button"
+                onClick={jumpToCloud}
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-violet-600 dark:bg-[#A78BFA] px-4 py-3 text-sm font-bold text-white dark:text-[#070B14] cursor-pointer"
+              >
+                <Box className="h-4 w-4 shrink-0" />
+                <span>دیدن نمودار سه‌بعدی خوشه‌بندی</span>
+              </button>
+            )}
             </div>
 
             {/* Loading State */}
@@ -494,7 +534,9 @@ export function VolumeMarkdownReader({
 
             {/* Complete Original Markdown Content (Verbatim, Zero Omissions) */}
             {!loading && !error && markdown !== null && (
-              <MarkdownArticleBody markdown={markdown} headings={headings} />
+              <CloudContext.Provider value={volumeId === 'vol4' ? cloud : null}>
+              <MarkdownArticleBody key={volumeId} volumeId={volumeId} markdown={markdown} headings={headings} />
+            </CloudContext.Provider>
             )}
 
             {/* Bottom Volume Navigation & Editorial Credit */}
@@ -524,9 +566,11 @@ export function VolumeMarkdownReader({
 }
 
 const MarkdownArticleBody = memo(function MarkdownArticleBody({
+  volumeId,
   markdown,
   headings,
 }: {
+  volumeId: VolumeId;
   markdown: string;
   headings: TocHeading[];
 }) {
@@ -623,7 +667,13 @@ const MarkdownArticleBody = memo(function MarkdownArticleBody({
     em: ({ children }) => (
       <em className="italic text-slate-800 dark:text-slate-200">{children}</em>
     ),
-    a: ({ href, children }) => (
+      div: ({ node, children }) =>
+        (node as HNode | undefined)?.properties?.dataCloudSlot ? <CloudSlot /> : <div>{children}</div>,
+      a: ({ href, children }) => volumeId === 'vol4' && href?.includes('cursor.com/canvas/') ? (
+        <a href="#reader-cluster-3d" onClick={(e) => { e.preventDefault(); jumpToCloud(); }} className="font-medium text-sky-700 dark:text-[#38BDF8] underline decoration-sky-500/40 underline-offset-4">
+          {children}
+        </a>
+      ) : (
       <a
         href={href}
         target={href?.startsWith('#') ? undefined : '_blank'}
@@ -633,13 +683,24 @@ const MarkdownArticleBody = memo(function MarkdownArticleBody({
         {children}
       </a>
     ),
-    table: ({ children }) => (
-      <div className="my-7 w-full overflow-x-auto rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#0B111E] shadow-xs">
-        <table className="w-full min-w-[540px] border-collapse text-right text-sm tabular-nums">
-          {children}
-        </table>
-      </div>
-    ),
+    table: ({ node, children }) => {
+        const table = (
+          <div className="md-table my-7 w-full max-w-full min-w-0 overflow-x-auto rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#0B111E] shadow-xs">
+            <table className="w-full min-w-[540px] border-collapse text-right text-sm tabular-nums">
+              {children}
+            </table>
+          </div>
+        );
+        if (volumeId !== 'vol3' || !node) return table;
+        const n = node as unknown as HNode;
+        const rowsOf = (tag: string) => onlyEls(onlyEls(n).find((c) => c.tagName === tag)).map((tr) => onlyEls(tr).map((c) => clean(textOf(c))));
+        const headers = rowsOf('thead')[0] ?? [];
+        const body = reactChildren((Array.isArray(children) ? children.filter(isValidElement)[1] : null) as ReactNode);
+        const cells = body.map((tr) => reactChildren(tr).map((td) => (isValidElement<{ children?: ReactNode }>(td) ? td.props.children : null)));
+        return (
+          <TableChart headers={headers} rows={rowsOf('tbody')} title={String(n.properties?.dataTitle ?? '')} note={String(n.properties?.dataNote ?? '')} cells={cells} table={table} />
+        );
+      },
     thead: ({ children }) => (
       <thead className="bg-slate-100/85 dark:bg-[#11192B] border-b border-slate-200 dark:border-slate-800">
         {children}
@@ -673,15 +734,18 @@ const MarkdownArticleBody = memo(function MarkdownArticleBody({
         {children}
       </pre>
     ),
-    code: ({ className, children }) => {
-      const isBlock = Boolean(className && className.includes('language-'));
+    code: ({ node, children }) => {
+        const p = (node as HNode | undefined)?.properties ?? {};
+        const isBlock = !p.dataInline;
       if (isBlock) {
         return <code className="font-mono text-slate-100">{children}</code>;
       }
       return (
         <code
-          dir="ltr"
-          className="inline-block rounded-md bg-slate-200/75 dark:bg-slate-800/90 px-1.5 py-0.5 font-mono text-[0.86em] text-slate-900 dark:text-[#38BDF8]"
+            dir={p.dir === 'rtl' ? 'rtl' : 'ltr'}
+            data-inline="true"
+            data-long={p.dataLong ? 'true' : undefined}
+            className="inline-block max-w-full [overflow-wrap:anywhere] rounded-md bg-slate-200/75 dark:bg-slate-800/90 px-1.5 py-0.5 font-mono text-[0.86em] text-slate-900 dark:text-[#38BDF8]"
         >
           {children}
         </code>
@@ -690,8 +754,12 @@ const MarkdownArticleBody = memo(function MarkdownArticleBody({
   };
 
   return (
-    <div className="rounded-2xl border border-slate-200/85 dark:border-slate-800/85 bg-white dark:bg-[#0B111E] px-5 py-7 sm:px-9 sm:py-10 lg:px-12 lg:py-12">
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
+    <div className="md-body rounded-2xl border border-slate-200/85 dark:border-slate-800/85 bg-white dark:bg-[#0B111E] px-5 py-7 sm:px-9 sm:py-10 lg:px-12 lg:py-12">
+      <ReactMarkdown
+        remarkPlugins={REMARK}
+        rehypePlugins={volumeId === 'vol3' ? REHYPE_VOL3 : volumeId === 'vol4' ? REHYPE_VOL4 : REHYPE_BASE}
+        components={components}
+      >
         {markdown}
       </ReactMarkdown>
     </div>

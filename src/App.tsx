@@ -143,6 +143,16 @@ export default function App() {
         onToggleTheme={toggleTheme}
         onBack={handleCloseVolumeReader}
         onSelectVolume={(nextId) => setActiveReaderVolumeId(nextId)}
+        cloud={
+          <ClusteringStudioSheet
+            embedded
+            theme={theme}
+            data={data}
+            loading={loading}
+            error={error}
+            onRetry={retry}
+          />
+        }
       />
     );
   }

@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
-import { BookOpen } from 'lucide-react';
+import { BookOpen, Box } from 'lucide-react';
+import { scrollToChapter } from '../hooks/scrollToChapter';
 import type { DaraniyaDatasets, VolumeId, VolumeMetadata } from '../data/types';
+import { glueTail } from '../reader/glue';
 import { LuxuryArtworkStage } from './LuxuryArtworkStage';
 
 interface VolumeSheetProps {
@@ -120,7 +122,7 @@ export function VolumeSheet({
           >
             <div className="space-y-3 text-right">
               <h2 className="text-[clamp(1.6rem,2.7vw,2.45rem)] font-extrabold leading-tight text-slate-950 dark:text-white [text-wrap:balance]">
-                {volume.title}
+                {glueTail(volume.title)}
               </h2>
               <p className="text-sm sm:text-[15px] leading-relaxed text-slate-600 dark:text-slate-300">
                 {volume.description}
@@ -183,7 +185,7 @@ export function VolumeSheet({
             </div>
 
             {/* Full-Volume Markdown Reader CTA */}
-            <div className="pt-1 flex items-center justify-start">
+            <div className="pt-1 flex flex-wrap items-center justify-start gap-2.5">
               <button
                 type="button"
                 onClick={() => onReadFullVolume(volume.id)}
@@ -192,6 +194,16 @@ export function VolumeSheet({
                 <BookOpen className="h-4 w-4" />
                 <span>مطالعهٔ کامل جلد</span>
               </button>
+              {volume.id === 'vol4' && (
+                <button
+                  type="button"
+                  onClick={() => scrollToChapter(document.getElementById('clustering-studio'))}
+                  className="inline-flex items-center gap-2 rounded-xl border border-violet-500/60 bg-violet-500/10 px-4 py-2.5 text-xs sm:text-sm font-semibold text-violet-800 dark:text-violet-200 cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <Box className="h-4 w-4" />
+                  <span>نمودار سه‌بعدی خوشه‌بندی</span>
+                </button>
+              )}
             </div>
           </div>
 

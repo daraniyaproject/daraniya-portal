@@ -114,7 +114,7 @@ export function LiveDataRosterSheet({
               </span>
             </div>
             <h2 className="text-[clamp(1.5rem,2.5vw,2.2rem)] font-extrabold text-slate-950 dark:text-white [text-wrap:balance]">
-              فهرست زندهٔ ۲۳ چارت و بازه‌های حسابرسی‌شده
+              فهرست زندهٔ ۲۳ چارت و بازه‌های{'\u00A0'}حسابرسی‌شده
             </h2>
           </div>
 
