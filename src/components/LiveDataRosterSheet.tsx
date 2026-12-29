@@ -109,9 +109,7 @@ export function LiveDataRosterSheet({
                 جلد ۳ · فهرست زندهٔ ۲۳ چارت
               </span>
               <span aria-hidden="true">·</span>
-              <span className="inline-block font-mono tabular-nums" dir="ltr">
-                manifest.json · live_charts_23
-              </span>
+              <span>منبع: گزارش رسمی جلد ۳ ᗪᗩᖇᗩᑎᎥƳᗩ</span>
             </div>
             <h2 className="text-[clamp(1.5rem,2.5vw,2.2rem)] font-extrabold text-slate-950 dark:text-white [text-wrap:balance]">
               فهرست زندهٔ ۲۳ چارت
@@ -209,13 +207,12 @@ export function LiveDataRosterSheet({
         </div>
 
         {/* Live 4-Dataset Verification Strip */}
+        {/* Titles are Persian source names; raw data filenames are not shown to readers. */}
         {data && (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 border-t border-slate-200/80 dark:border-slate-800/80 pt-6 text-xs text-slate-600 dark:text-slate-400">
             <div className="text-right">
               <p className="font-semibold text-slate-900 dark:text-slate-100 text-right">
-                <span className="inline-block font-mono" dir="ltr">
-                  manifest.json
-                </span>
+                فهرست چارت‌های زنده
               </p>
               <p className="mt-0.5 tabular-nums text-right">
                 {data.manifest.live_charts_23.length} چارت زنده · مبنای{' '}
@@ -226,9 +223,7 @@ export function LiveDataRosterSheet({
             </div>
             <div className="text-right">
               <p className="font-semibold text-slate-900 dark:text-slate-100 text-right">
-                <span className="inline-block font-mono" dir="ltr">
-                  vol3_charts_data.json
-                </span>
+                کارنامهٔ عملکرد جلد ۳
               </p>
               <p className="mt-0.5 tabular-nums text-right">
                 {Object.keys(data.vol3.windows).length} بازهٔ حسابرسی‌شده · سری ماهانه ۲۰۲۵–۲۰۲۶
@@ -236,9 +231,7 @@ export function LiveDataRosterSheet({
             </div>
             <div className="text-right">
               <p className="font-semibold text-slate-900 dark:text-slate-100 text-right">
-                <span className="inline-block font-mono" dir="ltr">
-                  results.json
-                </span>
+                نتایج خوشه‌بندی موتور ۱
               </p>
               <p className="mt-0.5 tabular-nums text-right">
                 {data.results.meta.total_trades.toLocaleString('en-US')} معامله ·{' '}
@@ -247,9 +240,7 @@ export function LiveDataRosterSheet({
             </div>
             <div className="text-right">
               <p className="font-semibold text-slate-900 dark:text-slate-100 text-right">
-                <span className="inline-block font-mono" dir="ltr">
-                  web_data.json
-                </span>
+                معاملات واقعی موتور ۱
               </p>
               <p className="mt-0.5 tabular-nums text-right">
                 {data.webData.trades.length.toLocaleString('en-US')} معاملهٔ واقعی در فضای PCA

@@ -175,7 +175,7 @@ export function ClusteringStudioSheet({
                 جلد ۴ · نمودار خوشه‌بندی موتور ۱
               </span>
               <span aria-hidden="true" className="hidden sm:inline">·</span>
-              <span className="hidden sm:inline font-mono tabular-nums" dir="ltr"> web_data.json · 1,828 Trades · InstancedMesh
+              <span className="hidden sm:inline font-mono tabular-nums" dir="ltr"> منبع: مطالعهٔ رسمی خوشه‌بندی موتور ۱ · ۱٬۸۲۸ معامله
               </span>
               <span aria-hidden="true" className="hidden sm:inline">·</span>
               <span className="hidden sm:inline font-mono tabular-nums" dir="ltr"> PCA EVR {evrPct}
@@ -419,7 +419,7 @@ export function ClusteringStudioSheet({
         {loading && (
           <div className="h-[430px] sm:h-[510px] w-full rounded-2xl border border-slate-200/80 dark:border-slate-800/80 shimmer-bar flex items-center justify-center">
             <p className="text-xs font-medium text-slate-600 dark:text-slate-300">
-              در حال دریافت ۱٬۸۲۸ معاملهٔ واقعی از web_data.json…
+              در حال دریافت ۱٬۸۲۸ معاملهٔ واقعی موتور ۱…
             </p>
           </div>
         )}

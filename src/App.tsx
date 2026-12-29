@@ -214,7 +214,7 @@ export default function App() {
                     error={error}
                     onRetry={retry}
                   />
-                  <ChapterDwell />
+                  {/* charts-23 is not sticky, so a dwell here would scroll by as a blank void. */}
                 </>
               )}
               {volume.id === 'vol4' && (

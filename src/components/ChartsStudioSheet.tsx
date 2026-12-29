@@ -83,7 +83,7 @@ export function ChartsStudioSheet({
               </span>
               <span aria-hidden="true">·</span>
               <span className="font-mono tabular-nums" dir="ltr">
-                vol3_charts_data.json · stage40.3 · Base $2,000
+                منبع: گزارش رسمی جلد ۳ ᗪᗩᖇᗩᑎᎥƳᗩ · سرمایهٔ پایه $2,000
               </span>
             </div>
             <h2 className="text-[clamp(1.45rem,2.4vw,2.1rem)] font-extrabold text-slate-950 dark:text-white [text-wrap:balance]">
@@ -274,7 +274,7 @@ export function ChartsStudioSheet({
         {loading && (
           <div className="h-[430px] sm:h-[480px] w-full rounded-2xl border border-slate-200/80 dark:border-slate-800/80 shimmer-bar flex items-center justify-center">
             <p className="text-xs font-medium text-slate-600 dark:text-slate-300">
-              در حال دریافت داده‌های کارنامه از vol3_charts_data.json…
+              در حال دریافت داده‌های کارنامهٔ رسمی جلد ۳…
             </p>
           </div>
         )}

@@ -18,7 +18,7 @@ export interface AggregateScorecard {
   maxDdPct: number;
 }
 
-export const AGGREGATE_SOURCE = 'vol3_charts_data.json · full_history';
+export const AGGREGATE_SOURCE = 'منبع: کارنامهٔ رسمی تمام تاریخچه · جلد ۳ ᗪᗩᖇᗩᑎᎥƳᗩ';
 
 export const ENGINE_AGGREGATES: AggregateScorecard[] = [
   { id: 'agg|engine1', engine: 'engine1', dataKey: 'E1_stage40_2_10ch', labelFa: 'کل موتور ۱', basisFa: 'تمام تاریخچهٔ موتور ۱ (اوت ۲۰۲۲ تا دسامبر ۲۰۲۶)', trades: 1484, winRatePct: 42.72, netReturnPct: 399.15, profitFactor: 1.64, maxDdPct: 18.0 },
