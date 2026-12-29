@@ -1,0 +1,183 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ChartsStudioSheet } from './components/ChartsStudioSheet';
+import { ClusteringStudioSheet } from './components/ClusteringStudioSheet';
+import { HeroSheet } from './components/HeroSheet';
+import { LiveDataRosterSheet } from './components/LiveDataRosterSheet';
+import { TopNav } from './components/TopNav';
+import { Volume3EquityCard2D } from './components/Volume3EquityCard2D';
+import { VolumeMarkdownReader } from './components/VolumeMarkdownReader';
+import { VolumeSheet } from './components/VolumeSheet';
+import { ARTWORK_URLS, LUXURY_PALETTE, VOLUMES_METADATA } from './data/volumes';
+import type { ThemeMode, VolumeId } from './data/types';
+import { useDaraniyaData } from './hooks/useDaraniyaData';
+
+interface VolumeLayoutConfig {
+  artworkUrl: string;
+  artworkAccentHex: string;
+  visualHeaderNote: string;
+  zIndexClass: string;
+  surfaceClass: string;
+  reverseColumns: boolean;
+}
+
+const VOLUME_LAYOUT_CONFIG: VolumeLayoutConfig[] = [
+  {
+    artworkUrl: ARTWORK_URLS.vol1,
+    artworkAccentHex: LUXURY_PALETTE.iceCyan,
+    visualHeaderNote: 'رندر استودیویی ۱۶:۹ با پارالاکس تعاملی',
+    zIndexClass: 'z-20',
+    surfaceClass: 'bg-[#ffffff] dark:bg-[#090E1A]',
+    reverseColumns: false,
+  },
+  {
+    artworkUrl: ARTWORK_URLS.vol2,
+    artworkAccentHex: LUXURY_PALETTE.emeraldJade,
+    visualHeaderNote: 'رندر استودیویی ۱۶:۹ با پارالاکس تعاملی',
+    zIndexClass: 'z-30',
+    surfaceClass: 'bg-[#f1f5fb] dark:bg-[#0C1220]',
+    reverseColumns: true,
+  },
+  {
+    artworkUrl: ARTWORK_URLS.vol3,
+    artworkAccentHex: LUXURY_PALETTE.champagneGold,
+    visualHeaderNote: 'اثر استودیویی ۱۶:۹ + منحنی زندهٔ دوبعدی و نقاط عطف',
+    zIndexClass: 'z-40',
+    surfaceClass: 'bg-[#ffffff] dark:bg-[#090E1A]',
+    reverseColumns: false,
+  },
+  {
+    artworkUrl: ARTWORK_URLS.vol4,
+    artworkAccentHex: LUXURY_PALETTE.amethyst,
+    visualHeaderNote: 'رندر استودیویی ۱۶:۹ با پارالاکس تعاملی',
+    zIndexClass: 'z-50',
+    surfaceClass: 'bg-[#f1f5fb] dark:bg-[#0C1220]',
+    reverseColumns: true,
+  },
+];
+
+export default function App() {
+  const [theme, setTheme] = useState<ThemeMode>(() => {
+    if (typeof window === 'undefined') return 'dark';
+    const saved = window.localStorage.getItem('daraniya-theme');
+    return saved === 'light' ? 'light' : 'dark';
+  });
+
+  const [activeReaderVolumeId, setActiveReaderVolumeId] =
+    useState<VolumeId | null>(null);
+  const savedScrollYRef = useRef<number>(0);
+
+  const { data, loading, error, retry } = useDaraniyaData();
+
+  useEffect(() => {
+    const html = document.documentElement;
+    if (theme === 'dark') {
+      html.classList.add('dark');
+    } else {
+      html.classList.remove('dark');
+    }
+    try {
+      window.localStorage.setItem('daraniya-theme', theme);
+    } catch {
+      // Ignore storage restrictions in sandboxed iframes
+    }
+  }, [theme]);
+
+  const toggleTheme = useCallback(() => {
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  }, []);
+
+  const handleOpenVolumeReader = useCallback((volumeId: VolumeId) => {
+    savedScrollYRef.current = window.scrollY;
+    setActiveReaderVolumeId(volumeId);
+  }, []);
+
+  const handleCloseVolumeReader = useCallback(() => {
+    const restoreY = savedScrollYRef.current;
+    setActiveReaderVolumeId(null);
+    window.requestAnimationFrame(() => {
+      window.scrollTo({ top: restoreY, behavior: 'auto' });
+    });
+  }, []);
+
+  // Full-Page Persian RTL Markdown Volume Reader
+  if (activeReaderVolumeId) {
+    return (
+      <VolumeMarkdownReader
+        volumeId={activeReaderVolumeId}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+        onBack={handleCloseVolumeReader}
+        onSelectVolume={(nextId) => setActiveReaderVolumeId(nextId)}
+      />
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-[#f5f7fb] text-[#0b1120] dark:bg-[#070B14] dark:text-[#f1f5f9]">
+      <TopNav theme={theme} onToggleTheme={toggleTheme} />
+
+      <main className="relative">
+        {/* Chapter 1: Hero Obsidian Studio Render (Uncropped 16:9) */}
+        <HeroSheet
+          data={data}
+          loading={loading}
+          error={error}
+          onRetry={retry}
+        />
+
+        {/* Chapters 2–5: Four Volumes with Uncropped 16:9 Studio Renders & Full Markdown Reader */}
+        {VOLUMES_METADATA.map((volume, idx) => {
+          const cfg = VOLUME_LAYOUT_CONFIG[idx];
+          return (
+            <VolumeSheet
+              key={volume.id}
+              volume={volume}
+              artworkUrl={cfg.artworkUrl}
+              artworkAccentHex={cfg.artworkAccentHex}
+              visualHeaderNote={cfg.visualHeaderNote}
+              secondaryVisual={
+                volume.id === 'vol3' ? (
+                  <Volume3EquityCard2D
+                    vol3={data?.vol3 ?? null}
+                    loading={loading}
+                  />
+                ) : undefined
+              }
+              zIndexClass={cfg.zIndexClass}
+              surfaceClass={cfg.surfaceClass}
+              data={data}
+              reverseColumns={cfg.reverseColumns}
+              onReadFullVolume={handleOpenVolumeReader}
+            />
+          );
+        })}
+
+        {/* Chapter 6: Chart 1 — ONLY 3D WebGL Scene: 1,828-Trade Engine 1 Point Cloud + 2D Toggle */}
+        <ClusteringStudioSheet
+          theme={theme}
+          data={data}
+          loading={loading}
+          error={error}
+          onRetry={retry}
+        />
+
+        {/* Chapter 7: Charts 2, 3 & 4 — Institutional 2D Quantitative Chart Studio */}
+        <ChartsStudioSheet
+          theme={theme}
+          data={data}
+          loading={loading}
+          error={error}
+          onRetry={retry}
+        />
+
+        {/* Chapter 8: Sticky Slide-Over 23 Live Charts Roster & Footer */}
+        <LiveDataRosterSheet
+          data={data}
+          loading={loading}
+          error={error}
+          onRetry={retry}
+        />
+      </main>
+    </div>
+  );
+}
