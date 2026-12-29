@@ -135,9 +135,9 @@ interface Props {
 
 const ROSTER_FIT_POINTS: [number, number, number][] = (() => {
   const pts: [number, number, number][] = [];
-  for (const x of [-6.5, 5.6]) {
-    for (const y of [0.8, -5.8]) {
-      for (const z of [-4.8, 5.2]) pts.push([x, y, z]);
+  for (const x of [-5.6, 5.6]) {
+    for (const y of [6.6, -6.2]) {
+      for (const z of [-4.7, 5.3]) pts.push([x, y, z]);
     }
   }
   return pts;
@@ -155,6 +155,8 @@ const DEFAULT_VISIBILITY: RosterVisibility = {
   charts: { engine1: true, engine2: true, engine3: true, engine4: true },
   aggregates: { engine1: false, engine2: false, engine3: false, engine4: false },
   portfolio: true,
+  losses: { engine1: true, engine2: true, engine3: true, engine4: true },
+  portfolioLoss: true,
 };
 
 export function RosterBubblePanel({ rows, engineFilter, theme, fullHistory }: Props) {
@@ -248,6 +250,19 @@ export function RosterBubblePanel({ rows, engineFilter, theme, fullHistory }: Pr
     setVisibility((v) => ({ ...v, charts: { ...v.charts, [e]: !v.charts[e] } }));
   const toggleAgg = (e: string) =>
     setVisibility((v) => ({ ...v, aggregates: { ...v.aggregates, [e]: !v.aggregates[e] } }));
+  const toggleLoss = (e: string) =>
+    setVisibility((v) => ({ ...v, losses: { ...v.losses, [e]: !v.losses[e] } }));
+  const allLossesOn =
+    ENGINES.every((e) => visibility.losses[e]) && visibility.portfolioLoss;
+  const toggleAllLosses = () =>
+    setVisibility((v) => {
+      const on = !(ENGINES.every((e) => v.losses[e]) && v.portfolioLoss);
+      return {
+        ...v,
+        losses: { engine1: on, engine2: on, engine3: on, engine4: on },
+        portfolioLoss: on,
+      };
+    });
 
   const tooltip =
     pick && pickedRow
@@ -434,6 +449,7 @@ export function RosterBubblePanel({ rows, engineFilter, theme, fullHistory }: Pr
                 </span>
                 {chip(e + '-charts', visibility.charts[e], () => toggleChart(e), 'چارت‌ها', ROSTER_ENGINE_ACCENT[e])}
                 {chip(e + '-agg', visibility.aggregates[e], () => toggleAgg(e), 'کل موتور', ROSTER_ENGINE_ACCENT[e], 'ring')}
+                {chip(e + '-loss', visibility.losses[e], () => toggleLoss(e), 'ضرر', '#F87171')}
               </span>
             ))}
             {chip(
@@ -444,14 +460,24 @@ export function RosterBubblePanel({ rows, engineFilter, theme, fullHistory }: Pr
               '#F5C542',
               'diamond',
             )}
+            {chip(
+              'portfolio-loss',
+              visibility.portfolioLoss,
+              () => setVisibility((v) => ({ ...v, portfolioLoss: !v.portfolioLoss })),
+              'ضرر کل سبد',
+              '#F87171',
+              'diamond',
+            )}
+            {chip('losses-all', allLossesOn, toggleAllLosses, 'نمایش ضررها', '#FB923C')}
           </div>
 
           <ThreeChartViewport
             sceneKey={`roster-${bubbles.length}`}
             builder={builder}
             theme={theme}
-            cameraPosition={[9.6, 5.2, 10.8]}
-            cameraTarget={[0, -2.2, 0]}
+            cameraPosition={[6.2, 4.2, 12.6]}
+            cameraTarget={[0, 0.2, 0]}
+            fitPoints={ROSTER_FIT_POINTS}
             fov={42}
             minDistance={5}
             maxDistance={28}
@@ -485,7 +511,12 @@ export function RosterBubblePanel({ rows, engineFilter, theme, fullHistory }: Pr
               <span className="inline-block h-2.5 w-2.5 rotate-45 rounded-[1px] bg-[#F5C542]" aria-hidden="true" />
               <span>هشت‌وجهی طلایی: کل سبد</span>
             </span>
-            <span>محور عمودی: بیشترین افت سرمایه (Max Drawdown)، از صفر روی کف به سمت پایین تا ‎−۲۵٪</span>
+            <span>بالای کف: کره‌ها رو به بالا، ارتفاع = بیشترین افت سرمایه (Max Drawdown) از ۰ تا ۲۵٪</span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="inline-block h-3 w-3 rounded-full border border-rose-400 bg-rose-900/70" aria-hidden="true" />
+              <span>زیر کف: نشان قرمز ضرر هر موتور و ضرر کل سبد، عمق = بیشترین افت رسمی همان موتور یا سبد، از ۰ تا ‎−۲۵٪</span>
+            </span>
+            <span>مقیاس بالای کف و زیر کف یکی است (هر دو افت سرمایه، خطی)</span>
             <span className="inline-flex items-center gap-1.5">
               <span className="inline-block h-3 w-3 rounded-[2px] bg-rose-400/40" aria-hidden="true" />
               <span>صفحهٔ صورتی: مرز سوددهی (ضریب سود = ۱)</span>
