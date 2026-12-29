@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { scrollToChapter } from '../hooks/scrollToChapter';
 import { Menu, Moon, Sun, X } from 'lucide-react';
 import { BRAND_SIGNATURE } from '../data/volumes';
 import type { ThemeMode } from '../data/types';
@@ -23,7 +24,7 @@ export function TopNav({ theme, onToggleTheme }: TopNavProps) {
     setMobileOpen(false);
     const target = document.querySelector(href);
     if (target) {
-      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      scrollToChapter(target);
     }
   };
 

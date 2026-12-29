@@ -248,7 +248,7 @@ export function VolumeMarkdownReader({
   return (
     <div
       dir="rtl"
-      className="min-h-screen bg-[#f5f7fb] text-[#0b1120] dark:bg-[#070B14] dark:text-[#f1f5f9]"
+      className="portal-root min-h-screen bg-[#f5f7fb] text-[#0b1120] dark:bg-[#070B14] dark:text-[#f1f5f9]"
     >
       {/* Sticky Top Reader Bar */}
       <header className="sticky top-0 z-50 border-b border-slate-200/85 dark:border-slate-800/85 bg-[#f5f7fb]/92 dark:bg-[#070B14]/92 backdrop-blur-md">

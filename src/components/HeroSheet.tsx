@@ -1,4 +1,5 @@
 import { ArrowDown, RefreshCw } from 'lucide-react';
+import { scrollToChapter } from '../hooks/scrollToChapter';
 import {
   ARTWORK_URLS,
   AUTHOR_SIGNATURE,
@@ -56,9 +57,7 @@ export function HeroSheet({
       : VERIFIED_WINDOWS_HEADLINE[3].retDd;
 
   const scrollToVolumes = () => {
-    document
-      .querySelector('#vol1')
-      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    scrollToChapter(document.querySelector('#vol1'));
   };
 
   return (
@@ -154,9 +153,7 @@ export function HeroSheet({
                   href="#charts-23"
                   onClick={(e) => {
                     e.preventDefault();
-                    document
-                      .querySelector('#charts-23')
-                      ?.scrollIntoView({ behavior: 'smooth' });
+                    scrollToChapter(document.querySelector('#charts-23'));
                   }}
                   className="inline-flex items-center rounded-xl border border-slate-300/90 dark:border-slate-700/90 px-4 py-2.5 text-sm font-medium text-slate-800 dark:text-slate-200 hover:border-[#38BDF8]/80 dark:hover:border-[#D4AF37]/80 transition-colors whitespace-nowrap shrink-0"
                 >

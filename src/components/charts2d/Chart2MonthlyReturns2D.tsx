@@ -150,7 +150,7 @@ export function Chart2MonthlyReturns2D({
         </div>
 
         {/* Scrollable 24-Month Heatmap Grid (LTR chronological left-to-right for institutional clarity) */}
-        <div className="overflow-x-auto pb-1" dir="ltr">
+        <div className="relative w-full max-w-full min-w-0 overflow-x-auto pb-1" dir="ltr">
           <table className="w-full min-w-[1060px] border-separate border-spacing-[3px] text-center">
             <thead>
               <tr>

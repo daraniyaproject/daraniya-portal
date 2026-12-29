@@ -17,8 +17,25 @@
     color-scheme: dark;
   }
 
-  body {
+  html,
+  body,
+  #root,
+  .portal-root {
+    overflow-x: hidden;
     overflow-x: clip;
+  }
+
+  html,
+  body,
+  #root,
+  .portal-root {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  html {
+    overscroll-behavior-x: none;
   }
 
   .dark body,
@@ -121,4 +138,39 @@
   .dust-particle {
     animation: none !important;
   }
+}
+
+/* Keep each completed chapter still before the next sheet slides over it. */
+.chapter-dwell {
+  height: 45vh;
+  height: 45svh;
+  pointer-events: none;
+}
+
+/* Allow control groups to wrap instead of extending past narrow screens. */
+.portal-root section [role="group"],
+.portal-root section [role="tablist"] {
+  max-width: 100%;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 639px) {
+  .portal-root section [role="group"] > button,
+  .portal-root section [role="tablist"] > button {
+    flex-shrink: 1;
+    max-width: 100%;
+    white-space: normal;
+    text-align: center;
+  }
+}
+
+.portal-root .overflow-x-auto,
+.portal-root [class*="overflow-x-auto"] {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
 }

@@ -128,7 +128,7 @@ export function ChartsStudioSheet({
               <div
                 role="group"
                 aria-label="نمای بازدهی ماهانه"
-                className="flex items-center gap-1 rounded-xl bg-slate-200/80 dark:bg-slate-900 p-1"
+                className="flex w-full sm:w-auto max-w-full min-w-0 flex-wrap items-center gap-1 rounded-xl bg-slate-200/80 dark:bg-slate-900 p-1"
               >
                 <button
                   type="button"

@@ -269,7 +269,7 @@ export function ClusteringStudioSheet({
         {/* Interactive Filter Controls Bar */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           {/* Color Mode & Period Filters */}
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2.5">
             {/* Color Mode Segmented Control */}
             <div
               role="group"
@@ -328,7 +328,7 @@ export function ClusteringStudioSheet({
           </div>
 
           {/* Cluster Toggles & Chart Dropdown */}
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2.5">
             <div
               role="group"
               aria-label="فیلتر خوشه‌ها"
@@ -370,7 +370,7 @@ export function ClusteringStudioSheet({
                 const v = e.target.value;
                 setChartIdx(v === 'all' ? 'all' : Number(v));
               }}
-              className="h-9 rounded-xl border border-slate-300/90 dark:border-slate-700/90 bg-white dark:bg-slate-900 px-3 text-xs font-medium text-slate-800 dark:text-slate-100 focus:outline-none focus:border-cyan-500 cursor-pointer"
+              className="h-9 max-w-full rounded-xl border border-slate-300/90 dark:border-slate-700/90 bg-white dark:bg-slate-900 px-3 text-xs font-medium text-slate-800 dark:text-slate-100 focus:outline-none focus:border-cyan-500 cursor-pointer"
             >
               <option value="all">همه ۱۰ چارت موتور ۱</option>
               {(webData?.charts ?? []).map((chartName, idx) => (

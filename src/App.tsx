@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ChartsStudioSheet } from './components/ChartsStudioSheet';
 import { ClusteringStudioSheet } from './components/ClusteringStudioSheet';
 import { HeroSheet } from './components/HeroSheet';
@@ -55,6 +55,10 @@ const VOLUME_LAYOUT_CONFIG: VolumeLayoutConfig[] = [
   },
 ];
 
+function ChapterDwell() {
+  return <div aria-hidden="true" className="chapter-dwell" />;
+}
+
 export default function App() {
   const [theme, setTheme] = useState<ThemeMode>(() => {
     if (typeof window === 'undefined') return 'dark';
@@ -65,6 +69,37 @@ export default function App() {
   const [activeReaderVolumeId, setActiveReaderVolumeId] =
     useState<VolumeId | null>(null);
   const savedScrollYRef = useRef<number>(0);
+  const mainRef = useRef<HTMLElement>(null);
+
+  // Let tall chapters scroll through all of their content before they stick.
+  useLayoutEffect(() => {
+    const main = mainRef.current;
+    if (!main) return;
+    const chapters = Array.from(
+      main.querySelectorAll<HTMLElement>(':scope > section'),
+    ).filter((chapter) => chapter.classList.contains('sticky'));
+
+    const update = () => {
+      const viewportHeight = document.documentElement.clientHeight || window.innerHeight;
+      for (const chapter of chapters) {
+        const height = chapter.getBoundingClientRect().height;
+        const top = Math.min(0, viewportHeight - height);
+        chapter.style.top = String(top) + 'px';
+      }
+    };
+
+    update();
+    const observer = new ResizeObserver(update);
+    chapters.forEach((chapter) => observer.observe(chapter));
+    window.addEventListener('resize', update);
+    window.addEventListener('orientationchange', update);
+    document.fonts?.ready.then(update);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', update);
+      window.removeEventListener('orientationchange', update);
+    };
+  }, [activeReaderVolumeId]);
 
   const { data, loading, error, retry } = useDaraniyaData();
 
@@ -113,10 +148,10 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f5f7fb] text-[#0b1120] dark:bg-[#070B14] dark:text-[#f1f5f9]">
+    <div className="portal-root min-h-screen bg-[#f5f7fb] text-[#0b1120] dark:bg-[#070B14] dark:text-[#f1f5f9]">
       <TopNav theme={theme} onToggleTheme={toggleTheme} />
 
-      <main className="relative">
+      <main ref={mainRef} className="relative">
         {/* Chapter 1: Hero Obsidian Studio Render (Uncropped 16:9) */}
         <HeroSheet
           data={data}
@@ -124,31 +159,34 @@ export default function App() {
           error={error}
           onRetry={retry}
         />
+        <ChapterDwell />
 
         {/* Chapters 2–5: Four Volumes with Uncropped 16:9 Studio Renders & Full Markdown Reader */}
         {VOLUMES_METADATA.map((volume, idx) => {
           const cfg = VOLUME_LAYOUT_CONFIG[idx];
           return (
-            <VolumeSheet
-              key={volume.id}
-              volume={volume}
-              artworkUrl={cfg.artworkUrl}
-              artworkAccentHex={cfg.artworkAccentHex}
-              visualHeaderNote={cfg.visualHeaderNote}
-              secondaryVisual={
-                volume.id === 'vol3' ? (
-                  <Volume3EquityCard2D
-                    vol3={data?.vol3 ?? null}
-                    loading={loading}
-                  />
-                ) : undefined
-              }
-              zIndexClass={cfg.zIndexClass}
-              surfaceClass={cfg.surfaceClass}
-              data={data}
-              reverseColumns={cfg.reverseColumns}
-              onReadFullVolume={handleOpenVolumeReader}
-            />
+            <Fragment key={volume.id}>
+              <VolumeSheet
+                volume={volume}
+                artworkUrl={cfg.artworkUrl}
+                artworkAccentHex={cfg.artworkAccentHex}
+                visualHeaderNote={cfg.visualHeaderNote}
+                secondaryVisual={
+                  volume.id === 'vol3' ? (
+                    <Volume3EquityCard2D
+                      vol3={data?.vol3 ?? null}
+                      loading={loading}
+                    />
+                  ) : undefined
+                }
+                zIndexClass={cfg.zIndexClass}
+                surfaceClass={cfg.surfaceClass}
+                data={data}
+                reverseColumns={cfg.reverseColumns}
+                onReadFullVolume={handleOpenVolumeReader}
+              />
+              <ChapterDwell />
+            </Fragment>
           );
         })}
 
@@ -161,6 +199,8 @@ export default function App() {
           onRetry={retry}
         />
 
+        <ChapterDwell />
+
         {/* Chapter 7: Charts 2, 3 & 4 — Institutional 2D Quantitative Chart Studio */}
         <ChartsStudioSheet
           theme={theme}
@@ -169,6 +209,8 @@ export default function App() {
           error={error}
           onRetry={retry}
         />
+
+        <ChapterDwell />
 
         {/* Chapter 8: Sticky Slide-Over 23 Live Charts Roster & Footer */}
         <LiveDataRosterSheet

@@ -204,7 +204,7 @@ export function LiveDataRosterSheet({
           )}
 
           {!loading && !error && filteredCharts.length > 0 && (
-            <div className="overflow-x-auto">
+            <div className="relative w-full max-w-full min-w-0 overflow-x-auto">
               <table className="w-full text-right border-collapse">
                 <thead>
                   <tr className="border-b border-slate-200/85 dark:border-slate-800/85 text-xs text-slate-500 dark:text-slate-400">
