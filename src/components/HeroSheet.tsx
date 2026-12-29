@@ -65,6 +65,8 @@ export function HeroSheet({
       id="hero"
       className="sticky top-0 z-10 min-h-[100dvh] w-full bg-[#f5f7fb] dark:bg-[#070B14] pt-18 pb-8 sm:pt-20 sm:pb-10 flex flex-col justify-center"
     >
+      {/* Old shared links use #home; anchor it at the top of the hero */}
+      <span id="home" aria-hidden="true" className="absolute top-0" />
       <div className="mx-auto w-full max-w-[1380px] px-4 sm:px-6 lg:px-8">
         {/* Main 2-Column Balanced Hero Split */}
         <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch gap-6 lg:gap-8">

@@ -4,25 +4,25 @@ export const BRAND_SIGNATURE = 'ᗪᗩᖇᗩᑎᎥƳᗩ';
 export const AUTHOR_SIGNATURE = 'ᗪᗩᖇƳOᑌᔕᕼ.ᖇ';
 
 export const DATA_URLS = {
-  manifest: 'https://daraniyaproject.github.io/daraniya-docs/data/manifest.json',
-  vol3: 'https://daraniyaproject.github.io/daraniya-docs/data/vol3_charts_data.json',
-  results: 'https://daraniyaproject.github.io/daraniya-docs/data/results.json',
-  webData: 'https://daraniyaproject.github.io/daraniya-docs/data/web_data.json',
+  manifest: './data/manifest.json',
+  vol3: './data/vol3_charts_data.json',
+  results: './data/results.json',
+  webData: './data/web_data.json',
 } as const;
 
 export const ARTWORK_URLS = {
-  hero: 'https://daraniyaproject.github.io/daraniya-docs/assets/hero.jpg',
-  vol1: 'https://daraniyaproject.github.io/daraniya-docs/assets/vol1.jpg',
-  vol2: 'https://daraniyaproject.github.io/daraniya-docs/assets/vol2.jpg',
-  vol3: 'https://daraniyaproject.github.io/daraniya-docs/assets/vol3.jpg',
-  vol4: 'https://daraniyaproject.github.io/daraniya-docs/assets/vol4.jpg',
+  hero: './assets/hero.jpg',
+  vol1: './assets/vol1.jpg',
+  vol2: './assets/vol2.jpg',
+  vol3: './assets/vol3.jpg',
+  vol4: './assets/vol4.jpg',
 } as const;
 
 export const VOLUME_MARKDOWN_URLS = {
-  vol1: 'https://raw.githubusercontent.com/daraniyaproject/daraniya-docs/main/src/data/DARANIYA_4Engines_Simple_Guide.md',
-  vol2: 'https://raw.githubusercontent.com/daraniyaproject/daraniya-docs/main/src/data/DARANIYA_4Engines_Logic_Guide.md',
-  vol3: 'https://raw.githubusercontent.com/daraniyaproject/daraniya-docs/main/src/data/DARANIYA_4Engines_Performance_Report.md',
-  vol4: 'https://raw.githubusercontent.com/daraniyaproject/daraniya-docs/main/src/data/DARANIYA_Engine1_Clustering_Guide.md',
+  vol1: './data/DARANIYA_4Engines_Simple_Guide.md',
+  vol2: './data/DARANIYA_4Engines_Logic_Guide.md',
+  vol3: './data/DARANIYA_4Engines_Performance_Report.md',
+  vol4: './data/DARANIYA_Engine1_Clustering_Guide.md',
 } as const;
 
 /** Unified luxury obsidian palette tokens */
