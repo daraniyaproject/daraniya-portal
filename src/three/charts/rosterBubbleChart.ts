@@ -269,8 +269,8 @@ export function createRosterBubbleBuilder(
     title('ضریب سود', 'Profit Factor · X', '#7dd3fc', 'rgba(56,189,248,0.95)', [narrow ? -0.6 : 0.2, -labelH * 1.6, HALF + 0.9]);
     title('بازده ساده', 'Net Return · Z', '#6ee7b7', 'rgba(16,185,129,0.95)', narrow ? [HALF + 1.3, labelH * 0.2, HALF + 1.2] : [HALF + 1.6, -labelH * 1.6, -1.2]);
     title('بیشترین افت سرمایه', 'Max Drawdown · Y', '#f3d77a', 'rgba(212,175,55,0.95)', [
-      narrow ? -HALF + 3.9 : -HALF - 0.4,
-      HEIGHT + 0.4 + labelH * 1.6,
+      narrow ? -HALF + 4.6 : -HALF - 0.4,
+      HEIGHT + 0.4 + labelH * (narrow ? 2.3 : 1.6),
       HALF,
     ]);
 

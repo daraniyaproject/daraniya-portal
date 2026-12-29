@@ -471,22 +471,46 @@ export function Volume3EquityCard2D({
               ))}
             </g>
 
-            {/* Peak marker (pre-drawdown peak) */}
-            {dd.depth > 0 && (
-              <g>
-                <circle cx={toX(dd.peak)} cy={toY(pts[dd.peak].cumPct)} r={6.5} fill="none" stroke="#F8FAFC" strokeWidth={1.6} />
-                <text
-                  x={toX(dd.peak)}
-                  y={toY(pts[dd.peak].cumPct) - 12}
-                  textAnchor="middle"
-                  fontSize={fontTick - 1}
-                  className="fill-slate-700 dark:fill-slate-200"
-                  fontWeight={600}
-                >
-                  قله
-                </text>
-              </g>
-            )}
+            {/* Start of the largest month-end drawdown + its depth */}
+            {dd.depth > 0 && (() => {
+              const px = toX(dd.peak);
+              const py = toY(pts[dd.peak].cumPct);
+              const fs = fontTick - 1;
+              const bandRight = Math.max(toX(dd.recovery), toX(dd.trough));
+              const depthText = `−${dd.depth.toFixed(2)}%`;
+              return (
+                <g pointerEvents="none">
+                  <circle cx={px} cy={py} r={6.5} fill="none" stroke="#F8FAFC" strokeWidth={1.6} />
+                  {/* Start label: to the right of the marker, just above the curve's low early stretch */}
+                  <text
+                    x={px + 11}
+                    y={py - (narrow ? 56 : 34)}
+                    textAnchor="start"
+                    fontSize={fs}
+                    fontWeight={600}
+                    className="fill-slate-700 dark:fill-slate-200"
+                    style={{ paintOrder: 'stroke', stroke: 'rgba(7,11,20,0.75)', strokeWidth: 3, strokeLinejoin: 'round' }}
+                  >
+                    {'\u200F' + 'شروع بزرگ‌ترین افت'}
+                  </text>
+                  {/* Depth label inside the shaded band, upper area where the curve is far below */}
+                  <text
+                    x={(px + bandRight) / 2 + (narrow ? 6 : 0)}
+                    y={PAD.top + (narrow ? 30 : 34)}
+                    textAnchor="middle"
+                    fontSize={fs}
+                    fontWeight={700}
+                    fill="#FB7185"
+                    direction="rtl"
+                  >
+                    <tspan>افت </tspan>
+                    <tspan direction="ltr" unicodeBidi="isolate" className="font-mono">
+                      {depthText}
+                    </tspan>
+                  </text>
+                </g>
+              );
+            })()}
 
             {/* Current value marker */}
             <g>
