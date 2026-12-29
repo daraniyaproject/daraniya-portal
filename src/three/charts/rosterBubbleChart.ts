@@ -12,6 +12,8 @@ export interface RosterBubble {
   profitFactor: number;
   maxDdPct: number;
   netReturnPct: number;
+  /** Official win rate (%) — depth axis. */
+  winRatePct: number;
   /** Sphere volume driver (trade count). */
   sizeTrades: number;
   color: number;
@@ -63,20 +65,22 @@ export const RET_MAX = 550;
 const PF_BREAK_EVEN = 1;
 
 const HALF = 4.4; // half extent of X and Z
-const HEIGHT = 5.4; // top of the upward drawdown axis (previous layout)
-const DEPTH = 5.4; // depth of the loss axis below the floor (same linear scale)
+const HEIGHT = 5.4; // top of the upward net-return axis (log scale)
+const DEPTH = 5.4; // depth of the drawdown axis below the floor (linear)
+export const WR_MIN = 30;
+export const WR_MAX = 70;
 
 const xOf = (pf: number) => ((pf - PF_MIN) / (PF_MAX - PF_MIN)) * 2 * HALF - HALF;
-// Previous layout preserved: spheres stand upward, height = max drawdown.
-const yOf = (dd: number) => (dd / DD_MAX) * HEIGHT;
-// Losses of each engine total and of the portfolio hang below the floor,
-// opposite the upward spheres, on the same linear 0..25% scale.
+// Bipolar layout: spheres stand upward, height = net return (compressed log scale).
+const yOf = (ret: number) => retScale(ret) * HEIGHT;
+// Mirrored loss markers hang below the floor, depth = max drawdown, linear 0..-25%.
 const lossYOf = (dd: number) => -(dd / DD_MAX) * DEPTH;
-// Compressed (logarithmic) depth scale so the per-chart returns (3% to 62%)
+// Compressed (logarithmic) height scale so the per-chart returns (3% to 62%)
 // stay readable next to the engine/portfolio aggregates (up to +525%).
 const RET_K = 10;
 const retScale = (ret: number) => Math.log1p(Math.max(0, ret) / RET_K) / Math.log1p(RET_MAX / RET_K);
-const zOf = (ret: number) => HALF - retScale(ret) * 2 * HALF;
+// Depth axis: official win rate (%), linear.
+const zOf = (wr: number) => ((wr - WR_MIN) / (WR_MAX - WR_MIN)) * 2 * HALF - HALF;
 
 interface LabelOpts {
   color: string;
@@ -211,14 +215,15 @@ export function createRosterBubbleBuilder(
     });
     const gridPts: THREE.Vector3[] = [];
     const pfTicks = [0.8, 1.0, 1.2, 1.4, 1.6, 1.8, 2.0, 2.2, 2.4];
-    const retTicks = [0, 10, 25, 50, 100, 200, 400];
+    const retTicks = [10, 50, 100, 200, 500];
+    const wrTicks = [30, 40, 50, 60, 70];
     const ddTicks = [0, 5, 10, 15, 20, 25];
     for (const pf of pfTicks) {
       const x = xOf(pf);
       gridPts.push(new THREE.Vector3(x, 0.005, -HALF), new THREE.Vector3(x, 0.005, HALF));
     }
-    for (const rt of retTicks) {
-      const z = zOf(rt);
+    for (const wr of wrTicks) {
+      const z = zOf(wr);
       gridPts.push(new THREE.Vector3(-HALF, 0.005, z), new THREE.Vector3(HALF, 0.005, z));
     }
     root.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(gridPts), gridMat));
@@ -231,8 +236,8 @@ export function createRosterBubbleBuilder(
     });
     themed.push({ apply: (t) => wallMat.color.setHex(t === 'dark' ? 0x334155 : 0x94a3b8) });
     const wallPts: THREE.Vector3[] = [];
-    for (const dd of ddTicks) {
-      for (const y of [yOf(dd), lossYOf(dd)]) {
+    for (const y of [...retTicks.map((rt) => yOf(rt)), 0, ...ddTicks.map((dd) => lossYOf(dd))]) {
+      {
         wallPts.push(new THREE.Vector3(-HALF, y, -HALF), new THREE.Vector3(HALF, y, -HALF));
         wallPts.push(new THREE.Vector3(-HALF, y, -HALF), new THREE.Vector3(-HALF, y, HALF));
       }
@@ -241,8 +246,8 @@ export function createRosterBubbleBuilder(
       const x = xOf(pf);
       wallPts.push(new THREE.Vector3(x, HEIGHT, -HALF), new THREE.Vector3(x, -DEPTH, -HALF));
     }
-    for (const rt of retTicks) {
-      const z = zOf(rt);
+    for (const wr of wrTicks) {
+      const z = zOf(wr);
       wallPts.push(new THREE.Vector3(-HALF, HEIGHT, z), new THREE.Vector3(-HALF, -DEPTH, z));
     }
     root.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(wallPts), wallMat));
@@ -270,34 +275,8 @@ export function createRosterBubbleBuilder(
     );
     root.add(beEdge);
 
-    // Ideal zone: high profit factor, high net return, shallow drawdown.
-    const idealPfFrom = 1.6;
-    const idealRetFrom = 30;
-    const idealDdTo = 5;
-    const ix0 = xOf(idealPfFrom);
-    const ix1 = HALF;
-    const iz0 = zOf(RET_MAX);
-    const iz1 = zOf(idealRetFrom);
-    const iy1 = yOf(idealDdTo);
-    const idealMat = new THREE.MeshBasicMaterial({
-      color: 0x34d399,
-      transparent: true,
-      opacity: 0.07,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-    });
-    const ideal = new THREE.Mesh(
-      new THREE.BoxGeometry(ix1 - ix0, iy1, iz1 - iz0),
-      idealMat,
-    );
-    ideal.position.set((ix0 + ix1) / 2, iy1 / 2, (iz0 + iz1) / 2);
-    root.add(ideal);
-    const idealEdges = new THREE.LineSegments(
-      new THREE.EdgesGeometry(new THREE.BoxGeometry(ix1 - ix0, iy1, iz1 - iz0)),
-      new THREE.LineBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.35 }),
-    );
-    idealEdges.position.copy(ideal.position);
-    root.add(idealEdges);
+    // The ideal-zone box is dropped: with return above and drawdown below the floor,
+    // a single box can no longer express 'high return, low drawdown' without confusion.
 
     // ---------- Axes ----------
     const axisLine = (a: THREE.Vector3, b: THREE.Vector3, color: number) => {
@@ -310,8 +289,9 @@ export function createRosterBubbleBuilder(
     };
     // Front edges: camera starts at (+x, +y, +z).
     axisLine(new THREE.Vector3(-HALF, 0.02, HALF), new THREE.Vector3(HALF + 0.3, 0.02, HALF), 0x38bdf8); // X = PF
-    axisLine(new THREE.Vector3(HALF, 0.02, -HALF - 0.3), new THREE.Vector3(HALF, 0.02, HALF), 0x10b981); // Z = return
-    axisLine(new THREE.Vector3(-HALF, HEIGHT + 0.3, HALF), new THREE.Vector3(-HALF, -DEPTH - 0.4, HALF), 0xd4af37); // Y = DD up, losses down
+    axisLine(new THREE.Vector3(HALF, 0.02, -HALF - 0.3), new THREE.Vector3(HALF, 0.02, HALF), 0xa78bfa); // Z = win rate
+    axisLine(new THREE.Vector3(-HALF, HEIGHT + 0.3, HALF), new THREE.Vector3(-HALF, 0, HALF), 0x10b981); // Y up = net return
+    axisLine(new THREE.Vector3(-HALF, 0, HALF), new THREE.Vector3(-HALF, -DEPTH - 0.4, HALF), 0xf87171); // Y down = max drawdown
 
     const labels: THREE.Sprite[] = [];
     const add = (s: THREE.Sprite, x: number, y: number, z: number) => {
@@ -330,20 +310,25 @@ export function createRosterBubbleBuilder(
         HALF + 0.55,
       );
     }
-    for (const rt of narrow ? [0, 25, 100, 400] : retTicks) {
+    for (const wr of narrow ? [30, 50, 70] : wrTicks) {
       add(
-        makeLabel(rt + '%', tickStyle('#a7f3d0', 'rgba(16,185,129,0.7)'), labelH * 0.9, maxAniso, textures),
-        HALF + 0.75,
-        rt === 0 ? -labelH * 0.9 : labelH * 0.2,
-        zOf(rt),
+        makeLabel(wr + '%', tickStyle('#ddd6fe', 'rgba(167,139,250,0.7)'), labelH * 0.9, maxAniso, textures),
+        HALF + (narrow ? 1.25 : 0.75),
+        labelH * 0.2,
+        zOf(wr),
       );
     }
-    const ddTickList = narrow ? [0, 10, 20] : ddTicks;
-    for (const dd of ddTickList) {
+    add(
+      makeLabel('0', tickStyle('#f8fafc', 'rgba(148,163,184,0.75)'), labelH * 0.9, maxAniso, textures),
+      -HALF - 0.7,
+      0,
+      HALF,
+    );
+    for (const rt of narrow ? [10, 100, 500] : retTicks) {
       add(
-        makeLabel(dd + '%', tickStyle('#fde68a', 'rgba(212,175,55,0.75)'), labelH * 0.9, maxAniso, textures),
+        makeLabel('+' + rt + '%', tickStyle('#86efac', 'rgba(16,185,129,0.75)'), labelH * 0.9, maxAniso, textures),
         -HALF - 0.7,
-        yOf(dd),
+        yOf(rt),
         HALF,
       );
     }
@@ -362,18 +347,17 @@ export function createRosterBubbleBuilder(
       add(makeLabel(en, { color, border, fontPx: 34 }, labelH * 0.92, maxAniso, textures), pos[0], pos[1] - labelH * 1.05, pos[2]);
     };
     title('ضریب سود', 'Profit Factor · X', '#7dd3fc', 'rgba(56,189,248,0.95)', [narrow ? -1.6 : -1.2, -labelH * 3.4, HALF + 1.3]);
-    title('بازده ساده', 'Net Return · Z', '#6ee7b7', 'rgba(16,185,129,0.95)', narrow ? [HALF + 1.3, labelH * 0.2, HALF + 1.2] : [HALF + 1.6, -labelH * 1.6, -1.2]);
-    title('بیشترین افت سرمایه', 'Max Drawdown · Y', '#f3d77a', 'rgba(212,175,55,0.95)', [
+    title('نرخ برد', 'Win Rate · Z', '#c4b5fd', 'rgba(167,139,250,0.95)', narrow ? [HALF + 1.6, -DEPTH * 0.62, HALF + 1.0] : [HALF + 1.6, -labelH * 1.6, -1.2]);
+    title('بازده ساده', 'Net Return · Y', '#6ee7b7', 'rgba(16,185,129,0.95)', [
       narrow ? -HALF + 1.2 : -HALF - 0.2,
       HEIGHT + labelH * 1.9,
       narrow ? HALF : -HALF,
     ]);
-    add(
-      makeLabel('ضرر موتورها و سبد', { color: '#fca5a5', border: 'rgba(248,113,113,0.8)', rtl: true, fontPx: 38 }, labelH * 0.95, maxAniso, textures),
+    title('بیشترین افت سرمایه', 'Max Drawdown', '#fca5a5', 'rgba(248,113,113,0.85)', [
       narrow ? -HALF + 1.4 : -HALF - 0.2,
       -DEPTH - labelH * 1.2,
       HALF + 0.2,
-    );
+    ]);
 
     // Aid labels (kept small and quiet).
     const beLabel = add(
@@ -383,14 +367,6 @@ export function createRosterBubbleBuilder(
       -HALF - 0.3,
     );
     beLabel.renderOrder = 19;
-    const idealLabel = add(
-      makeLabel('ناحیهٔ مطلوب', { color: '#a7f3d0', border: 'rgba(52,211,153,0.7)', rtl: true, fontPx: 34 }, labelH * 0.85, maxAniso, textures),
-      (ix0 + ix1) / 2,
-      iy1 + labelH * 0.9,
-      iz0 + 0.2,
-    );
-    idealLabel.renderOrder = 19;
-
     // ---------- Spheres ----------
     const sphereGeo = new THREE.SphereGeometry(1, narrow ? 28 : 40, narrow ? 20 : 28);
     const octaGeo = new THREE.OctahedronGeometry(1, 1);
@@ -430,8 +406,8 @@ export function createRosterBubbleBuilder(
             ? narrow ? 0.5 : 0.56
             : narrow ? 0.66 : 0.74;
       let x = xOf(b.profitFactor);
-      const y = yOf(b.maxDdPct);
-      let z = zOf(b.netReturnPct);
+      const y = yOf(b.netReturnPct);
+      let z = zOf(b.winRatePct);
       if (kind === 'chart' && b.sharedCount > 1) {
         // Several charts share one reported point: fan them out slightly around it.
         const ang = (b.sharedIndex / b.sharedCount) * Math.PI * 2 + Math.PI / 6;
@@ -545,13 +521,13 @@ export function createRosterBubbleBuilder(
 
 
     // ---------- Loss markers below the floor ----------
-    // One marker per engine total and for the portfolio total, directly beneath
-    // that aggregate's upward position (same X = PF, same Z = net return).
-    // Depth = the official full-history max drawdown of that aggregate.
+    // One mirrored marker beneath every sphere (each chart, each engine total and
+    // the portfolio total), same X = PF and same Z = win rate.
+    // Depth = the official max drawdown of that chart or aggregate.
     interface LossRec {
       id: string;
       engine: string;
-      kind: 'engine' | 'portfolio';
+      kind: RosterBubbleKind;
       mesh: THREE.Mesh;
       link: THREE.Line;
       tag: THREE.Sprite;
@@ -563,16 +539,15 @@ export function createRosterBubbleBuilder(
     const losses: LossRec[] = [];
     const lossGeo = new THREE.SphereGeometry(1, narrow ? 24 : 32, narrow ? 16 : 24);
     bubbles
-      .filter((b) => (b.kind ?? 'chart') !== 'chart')
       .forEach((b) => {
-        const kind = b.kind as 'engine' | 'portfolio';
+        const kind: RosterBubbleKind = b.kind ?? 'chart';
         const upper = recs.find((r) => r.b.id === b.id);
         if (!upper) return;
-        const r = (kind === 'portfolio' ? (narrow ? 0.62 : 0.66) : narrow ? 0.46 : 0.5);
+        const r = kind === 'chart' ? upper.baseR * 0.8 : kind === 'portfolio' ? (narrow ? 0.62 : 0.66) : narrow ? 0.46 : 0.5;
         const ly = Math.min(lossYOf(b.maxDdPct), -r * 0.6);
         const pos = new THREE.Vector3(upper.pos.x, ly, upper.pos.z);
         const base = new THREE.Color(b.color);
-        const tint = base.clone().lerp(new THREE.Color(0xdc2626), 0.6);
+        const tint = kind === 'portfolio' ? base.clone().lerp(new THREE.Color(0xdc2626), 0.45) : base.clone().lerp(new THREE.Color(0xdc2626), 0.6);
         const mat = new THREE.MeshPhysicalMaterial({
           color: tint,
           emissive: tint,
@@ -631,7 +606,7 @@ export function createRosterBubbleBuilder(
         new THREE.MeshBasicMaterial({ color: s0.color, transparent: true, opacity: 0.7 }),
       );
       sharedRing.rotation.x = -Math.PI / 2;
-      sharedRing.position.set(xOf(s0.profitFactor), 0.015, zOf(s0.netReturnPct));
+      sharedRing.position.set(xOf(s0.profitFactor), 0.015, zOf(s0.winRatePct));
       root.add(sharedRing);
     }
 
@@ -640,8 +615,13 @@ export function createRosterBubbleBuilder(
     let selectedId: string | null = null;
     let hoveredId: string | null = null;
 
-    const isLossShown = (l: LossRec) =>
-      l.kind === 'portfolio' ? visibility.portfolioLoss : (visibility.losses[l.engine] ?? false);
+    // A loss marker mirrors its sphere: shown only when that sphere is shown and
+    // the matching loss toggle is on. Per-engine loss toggle covers that engine's charts and its total.
+    const isLossShown = (l: LossRec) => {
+      const upper = recs.find((r) => r.b.id === l.id);
+      if (!upper || !isShown(upper)) return false;
+      return l.kind === 'portfolio' ? visibility.portfolioLoss : (visibility.losses[l.engine] ?? false);
+    };
 
     const isShown = (rec: SphereRec) => {
       if (rec.kind === 'portfolio') return visibility.portfolio;

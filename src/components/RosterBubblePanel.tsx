@@ -135,9 +135,9 @@ interface Props {
 
 const ROSTER_FIT_POINTS: [number, number, number][] = (() => {
   const pts: [number, number, number][] = [];
-  for (const x of [-5.6, 5.6]) {
-    for (const y of [6.6, -6.2]) {
-      for (const z of [-4.7, 5.3]) pts.push([x, y, z]);
+  for (const x of [-5.2, 5.2]) {
+    for (const y of [6.2, -5.8]) {
+      for (const z of [-4.4, 5.0]) pts.push([x, y, z]);
     }
   }
   return pts;
@@ -183,7 +183,8 @@ export function RosterBubblePanel({ rows, engineFilter, theme, fullHistory }: Pr
           r.profitFactor !== null &&
           r.maxDdPct !== null &&
           r.netReturnPct !== null &&
-          r.trades !== null,
+          r.trades !== null &&
+          r.winRatePct !== null,
       )
       .map((r) => ({
         id: r.id,
@@ -192,6 +193,7 @@ export function RosterBubblePanel({ rows, engineFilter, theme, fullHistory }: Pr
         profitFactor: r.profitFactor as number,
         maxDdPct: r.maxDdPct as number,
         netReturnPct: r.netReturnPct as number,
+        winRatePct: r.winRatePct as number,
         sizeTrades: r.trades as number,
         color: ROSTER_ENGINE_HEX[r.engine] ?? 0x38bdf8,
         sharedIndex: r.sharedSeries ? shared.indexOf(r) : 0,
@@ -210,6 +212,7 @@ export function RosterBubblePanel({ rows, engineFilter, theme, fullHistory }: Pr
         profitFactor: a.profitFactor,
         maxDdPct: a.maxDdPct,
         netReturnPct: a.netReturnPct,
+        winRatePct: a.winRatePct,
         sizeTrades: a.trades,
         color: a.engine === 'portfolio' ? ROSTER_PORTFOLIO_HEX : (ROSTER_ENGINE_HEX[a.engine] ?? 0x38bdf8),
         sharedIndex: 0,
@@ -484,7 +487,7 @@ export function RosterBubblePanel({ rows, engineFilter, theme, fullHistory }: Pr
             autoRotateDefault
             autoRotateSpeed={0.45}
             ariaLabel="نمودار سه‌بعدی حبابی کارنامهٔ ۲۳ چارت زنده"
-            className="roster-3d-viewport h-[440px] sm:h-[520px] lg:h-[600px]"
+            className="roster-3d-viewport h-[460px] sm:h-[540px] lg:h-[680px]"
             onFallback2D={() => setView('table')}
             tooltip={tooltip ?? aggTooltip}
           />
@@ -511,21 +514,17 @@ export function RosterBubblePanel({ rows, engineFilter, theme, fullHistory }: Pr
               <span className="inline-block h-2.5 w-2.5 rotate-45 rounded-[1px] bg-[#F5C542]" aria-hidden="true" />
               <span>هشت‌وجهی طلایی: کل سبد</span>
             </span>
-            <span>بالای کف: کره‌ها رو به بالا، ارتفاع = بیشترین افت سرمایه (Max Drawdown) از ۰ تا ۲۵٪</span>
+            <span>بالای کف: کره‌ها رو به بالا، ارتفاع = بازده ساده (Net Return)، با مقیاس فشرده تا بازده چارت‌ها کنار بازده کل موتورها و سبد خوانا بماند</span>
             <span className="inline-flex items-center gap-1.5">
               <span className="inline-block h-3 w-3 rounded-full border border-rose-400 bg-rose-900/70" aria-hidden="true" />
-              <span>زیر کف: نشان قرمز ضرر هر موتور و ضرر کل سبد، عمق = بیشترین افت رسمی همان موتور یا سبد، از ۰ تا ‎−۲۵٪</span>
+              <span>زیر کف: زیر هر کرهٔ نمایان یک نشان ضرر هم‌رنگ موتور با لبهٔ قرمز، درست زیر همان کره؛ عمق = بیشترین افت سرمایه (Max Drawdown) رسمی، خطی از ۰ تا ‎−۲۵٪</span>
             </span>
-            <span>مقیاس بالای کف و زیر کف یکی است (هر دو افت سرمایه، خطی)</span>
+            <span className="font-semibold text-amber-700 dark:text-[#D4AF37]">مقیاس بالا و پایین کف متفاوت است</span>
             <span className="inline-flex items-center gap-1.5">
               <span className="inline-block h-3 w-3 rounded-[2px] bg-rose-400/40" aria-hidden="true" />
               <span>صفحهٔ صورتی: مرز سوددهی (ضریب سود = ۱)</span>
             </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="inline-block h-3 w-3 rounded-[2px] bg-emerald-400/30" aria-hidden="true" />
-              <span>جعبهٔ سبز کم‌رنگ: ناحیهٔ مطلوب (ضریب سود بالا، بازده بالا، افت کم)</span>
-            </span>
-            <span>محور عمق: بازده ساده (Net Return)، با مقیاس فشرده تا بازده چارت‌ها کنار بازده کل موتورها و سبد خوانا بماند</span>
+            <span>محور عمق: نرخ برد (Win Rate)، با مقدار رسمی هر چارت و نرخ برد رسمی تمام تاریخچهٔ هر موتور و کل سبد</span>
             {rows.some((r) => r.sharedSeries) && (
               <span className="basis-full text-slate-500 dark:text-slate-400">
                 سه چارت روزانهٔ موتور ۳ یک کارنامهٔ مشترک دارند و دور نقطهٔ مشترک همان سری (حلقهٔ طلایی روی کف) کنار هم نشان داده شده‌اند.
