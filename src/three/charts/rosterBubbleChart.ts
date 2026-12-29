@@ -64,7 +64,8 @@ export const DD_MAX = 25;
 export const RET_MAX = 550;
 const PF_BREAK_EVEN = 1;
 
-const HALF = 4.4; // half extent of X and Z
+// Desktop uses a wider floor so the tall bipolar scene fills the wide card.
+let HALF = 4.4; // half extent of X and Z (widened on desktop, set per build)
 const HEIGHT = 5.4; // top of the upward net-return axis (log scale)
 const DEPTH = 5.4; // depth of the drawdown axis below the floor (linear)
 export const WR_MIN = 30;
@@ -169,6 +170,7 @@ export function createRosterBubbleBuilder(
     const maxAniso = renderer.capabilities.getMaxAnisotropy();
     const textures: THREE.Texture[] = [];
     const narrow = renderer.domElement.clientWidth < 600;
+    HALF = narrow ? 4.4 : 7.2;
 
     const pxPerUnit =
       renderer.domElement.clientHeight /

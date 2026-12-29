@@ -136,7 +136,7 @@ interface Props {
 const ROSTER_FIT_POINTS: [number, number, number][] = (() => {
   const pts: [number, number, number][] = [];
   for (const x of [-5.2, 5.2]) {
-    for (const y of [6.2, -5.8]) {
+    for (const y of [6.2, -6.0]) {
       for (const z of [-4.4, 5.0]) pts.push([x, y, z]);
     }
   }
@@ -487,7 +487,7 @@ export function RosterBubblePanel({ rows, engineFilter, theme, fullHistory }: Pr
             autoRotateDefault
             autoRotateSpeed={0.45}
             ariaLabel="نمودار سه‌بعدی حبابی کارنامهٔ ۲۳ چارت زنده"
-            className="roster-3d-viewport h-[460px] sm:h-[540px] lg:h-[680px]"
+            className="roster-3d-viewport h-[460px] sm:h-[540px] lg:h-[820px]"
             onFallback2D={() => setView('table')}
             tooltip={tooltip ?? aggTooltip}
           />
