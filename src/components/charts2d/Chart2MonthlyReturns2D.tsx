@@ -125,7 +125,7 @@ export function Chart2MonthlyReturns2D({
                 سود/زیان ($2K):{' '}
                 <strong className="inline-block font-mono tabular-nums text-slate-900 dark:text-slate-100" dir="ltr">
                   {hoveredCell.usdOn2000 >= 0 ? '+' : '-'}$
-                  {Math.abs(hoveredCell.usdOn2000).toFixed(1)}
+                  {Math.abs(hoveredCell.usdOn2000).toFixed(2)}
                 </strong>
               </span>
               <span className="text-slate-500 dark:text-slate-400">
@@ -242,7 +242,7 @@ export function Chart2MonthlyReturns2D({
                               : ''
                           }`}
                         >
-                          {val > 0 ? `+${val.toFixed(1)}` : val.toFixed(1)}%
+                          {val > 0 ? `+${val.toFixed(2)}` : val.toFixed(2)}%
                         </td>
                       );
                     })}
@@ -454,7 +454,7 @@ export function Chart2MonthlyReturns2D({
                   }`}
                 >
                   {isPos ? '+' : ''}
-                  {row.returnPct.toFixed(1)}%
+                  {row.returnPct.toFixed(2)}%
                 </text>
 
                 {/* X-Axis Month Label */}

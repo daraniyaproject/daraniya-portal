@@ -221,7 +221,7 @@ export const VOLUMES_METADATA: VolumeMetadata[] = [
     description:
       'راهنمای سادهٔ خوشه‌بندی ۱٬۸۲۸ معاملهٔ پژوهش stage40.2 و پاسخ این پرسش که آیا خوشهٔ سمیِ قابل‌حذف وجود دارد.',
     sceneCaption:
-      'تشریح چهار خوشهٔ آماری (C0–C3) در فضای PCA با شباهت کسینوسی ۰.۹۷۶ میان ساختار برد و باخت.',
+      'تشریح چهار خوشهٔ آماری (C0–C3) در فضای PCA با شباهت کسینوسی ۰.۹۷۰ میان ساختار برد و باخت.',
     sculptureLegend: [
       {
         code: 'C0',
@@ -250,7 +250,7 @@ export const VOLUMES_METADATA: VolumeMetadata[] = [
     ],
     highlights: [
       { label: 'معاملات واقعی', value: '1,828', sublabel: '۱٬۰۲۸ آموزش + ۸۰۰ آزمون OOS' },
-      { label: 'شباهت کسینوسی', value: '0.976', sublabel: 'هم‌پوشانی ساختاری برد و باخت' },
+      { label: 'شباهت کسینوسی', value: '0.970', sublabel: 'هم‌پوشانی ساختاری برد و باخت' },
       { label: 'خوشهٔ سمی', value: '0', sublabel: 'هر ۴ خوشه در OOS سودده مانده‌اند' },
     ],
   },

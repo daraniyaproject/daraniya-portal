@@ -85,9 +85,6 @@ export function ClusteringStudioSheet({
     if (!webData) return null;
     let count = 0;
     let wins = 0;
-    let netR = 0;
-    let grossWinR = 0;
-    let grossLossR = 0;
 
     for (let i = 0; i < webData.trades.length; i++) {
       const [, , cluster, isWin, isOos, r, cIdx] = webData.trades[i];
@@ -97,25 +94,53 @@ export function ClusteringStudioSheet({
       if (chartIdx !== 'all' && chartIdx !== cIdx) continue;
       count++;
       if (isWin === 1) wins++;
-      netR += r;
-      if (r > 0) grossWinR += r;
-      else if (r < 0) grossLossR += Math.abs(r);
     }
 
     const winRate = count > 0 ? (wins / count) * 100 : 0;
-    const avgR = count > 0 ? netR / count : 0;
-    const profitFactor =
-      grossLossR > 0 ? grossWinR / grossLossR : grossWinR > 0 ? 9.99 : 0;
+
+    // PF, Net R and Avg R come only from the audited study (results.json /
+    // Volume 4 guide). web_data.json stores each trade's R rounded to 2
+    // decimals, so recomputing PF from it is wrong (e.g. OOS C3: 1.04 vs 1.14).
+    // Selections without an audited row show no PF / Net R / Avg R.
+    let official: { pf: number | null; netR: number; n: number } | null = null;
+    const allClusters = visibleClusters.every(Boolean);
+    const shown = visibleClusters.map((v, i) => (v ? i : -1)).filter((i) => i >= 0);
+    const clusters = data?.results.analysis1_unsupervised.kmeans_k4?.clusters;
+    if (chartIdx === 'all' && count > 0) {
+      if (allClusters) {
+        if (period === 'train' && data) {
+          const t = data.results.meta.train;
+          official = { pf: t.PF, netR: t.NetR, n: t.N };
+        } else if (period === 'oos' && data) {
+          const t = data.results.meta.oos;
+          official = { pf: t.PF, netR: t.NetR, n: t.N };
+        } else if (period === 'all') {
+          // Volume 4 guide: +333.9R, PF 1.64 over all 1,828 trades.
+          official = { pf: 1.64, netR: 333.9, n: 1828 };
+        }
+      } else if (shown.length === 1 && clusters) {
+        const c = clusters.find((k) => k.cluster === shown[0]);
+        if (c) {
+          if (period === 'train') official = { pf: c.train.PF, netR: c.train.NetR, n: c.train.N };
+          else if (period === 'oos') official = { pf: c.oos.PF, netR: c.oos.NetR, n: c.oos.N };
+          else {
+            // Net R adds across the two audited splits; PF cannot be combined from PF values.
+            official = { pf: null, netR: c.train.NetR + c.oos.NetR, n: c.train.N + c.oos.N };
+          }
+        }
+      }
+    }
+    if (official && official.n !== count) official = null;
 
     return {
       count,
       wins,
       winRate,
-      netR,
-      avgR,
-      profitFactor,
+      netR: official ? official.netR : null,
+      avgR: official ? official.netR / official.n : null,
+      profitFactor: official ? official.pf : null,
     };
-  }, [webData, period, visibleClusters, chartIdx]);
+  }, [webData, data, period, visibleClusters, chartIdx]);
 
   const toggleCluster = (idx: number) => {
     setVisibleClusters((prev) => {
@@ -232,7 +257,7 @@ export function ClusteringStudioSheet({
               </p>
               <p className="text-base sm:text-lg font-bold text-slate-950 dark:text-white">
                 <span className="inline-block font-mono tabular-nums" dir="ltr">
-                  {filteredSummary.profitFactor.toFixed(2)}
+                  {filteredSummary.profitFactor === null ? '—' : filteredSummary.profitFactor.toFixed(2)}
                 </span>
               </p>
             </div>
@@ -243,14 +268,13 @@ export function ClusteringStudioSheet({
               </p>
               <p
                 className={`text-base sm:text-lg font-bold ${
-                  filteredSummary.avgR >= 0
+                  (filteredSummary.avgR ?? 0) >= 0
                     ? 'text-cyan-600 dark:text-cyan-400'
                     : 'text-rose-600 dark:text-rose-400'
                 }`}
               >
                 <span className="inline-block font-mono tabular-nums" dir="ltr">
-                  {filteredSummary.avgR >= 0 ? '+' : ''}
-                  {filteredSummary.avgR.toFixed(3)}R
+                  {filteredSummary.avgR === null ? '—' : `${filteredSummary.avgR >= 0 ? '+' : ''}${filteredSummary.avgR.toFixed(3)}R`}
                 </span>
               </p>
             </div>
@@ -261,14 +285,13 @@ export function ClusteringStudioSheet({
               </p>
               <p
                 className={`text-base sm:text-lg font-bold ${
-                  filteredSummary.netR >= 0
+                  (filteredSummary.netR ?? 0) >= 0
                     ? 'text-emerald-600 dark:text-emerald-400'
                     : 'text-rose-600 dark:text-rose-400'
                 }`}
               >
                 <span className="inline-block font-mono tabular-nums" dir="ltr">
-                  {filteredSummary.netR >= 0 ? '+' : ''}
-                  {filteredSummary.netR.toFixed(1)}R
+                  {filteredSummary.netR === null ? '—' : `${filteredSummary.netR >= 0 ? '+' : ''}${filteredSummary.netR.toFixed(1)}R`}
                 </span>
               </p>
             </div>

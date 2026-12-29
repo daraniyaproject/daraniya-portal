@@ -29,8 +29,11 @@ export function Chart4EquityDrawdown2D({
   const model = useMemo(() => {
     const baseCapital = vol3.base_capital_usd || 2000;
     const sData = vol3.monthly_2025_2026[seriesKey];
-    let cumPct = 0;
-    let peakPct = 0;
+    // Simple return on the fixed $2,000 base: accumulate the audited dollar
+    // result of each month (usd_on_2000). Summing the rounded monthly
+    // percentages drifts (portfolio ends at +391.84% instead of +391.86%).
+    let equity = baseCapital;
+    let peakEquity = baseCapital;
     let maxCum = 20;
     let minCum = 0;
     let maxDd = 4;
@@ -39,9 +42,12 @@ export function Chart4EquityDrawdown2D({
       const cell = sData?.months?.[ym];
       const monthlyReturnPct = cell?.return_pct ?? 0;
       const trades = cell?.trades ?? 0;
-      cumPct += monthlyReturnPct;
-      if (cumPct > peakPct) peakPct = cumPct;
-      const drawdownPct = Math.max(0, peakPct - cumPct);
+      const usd = cell?.usd_on_2000 ?? (baseCapital * monthlyReturnPct) / 100;
+      equity += usd;
+      const cumPct = (equity / baseCapital - 1) * 100;
+      if (equity > peakEquity) peakEquity = equity;
+      // Drawdown as a percentage of the peak equity, same definition as the Volume 3 equity card.
+      const drawdownPct = Math.max(0, ((peakEquity - equity) / peakEquity) * 100);
       if (cumPct > maxCum) maxCum = cumPct;
       if (cumPct < minCum) minCum = cumPct;
       if (drawdownPct > maxDd) maxDd = drawdownPct;
@@ -308,7 +314,7 @@ export function Chart4EquityDrawdown2D({
               className="fill-white font-mono text-[10.5px] font-bold"
             >
               {activePoint.cumulativeReturnPct >= 0 ? '+' : ''}
-              {activePoint.cumulativeReturnPct.toFixed(1)}%
+              {activePoint.cumulativeReturnPct.toFixed(2)}%
             </text>
           </g>
         </svg>

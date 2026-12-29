@@ -36,11 +36,11 @@ function extractMetric(stats: CompactWindowStats, metric: ComparisonMetricKey): 
 
 function formatMetricShort(val: number, metric: ComparisonMetricKey): string {
   if (metric === 'net_return_pct') {
-    return `${val >= 0 ? '+' : ''}${Math.abs(val) >= 100 ? val.toFixed(0) : val.toFixed(1)}%`;
+    return `${val >= 0 ? '+' : ''}${val.toFixed(2)}%`;
   }
-  if (metric === 'max_dd_pct') return `${val.toFixed(1)}%`;
+  if (metric === 'max_dd_pct') return `${val.toFixed(2)}%`;
   if (metric === 'profit_factor') return val.toFixed(2);
-  return `${val.toFixed(1)}x`;
+  return `${val.toFixed(2)}`;
 }
 
 function formatAxisTick(val: number, metric: ComparisonMetricKey): string {

@@ -278,7 +278,7 @@ export function HeroSheet({
               </span>
             </p>
             <p className="text-[11px] text-slate-500 dark:text-slate-400 text-right">
-              شباهت کسینوسی ۰.۹۷۶ · صفر خوشهٔ سمی
+              شباهت کسینوسی ۰.۹۷۰ · صفر خوشهٔ سمی
             </p>
           </div>
         </div>
