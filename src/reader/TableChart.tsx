@@ -511,20 +511,36 @@ function Cards({ model, cells }: { model: TableModel; cells: ReactNode[][] }) {
   );
 }
 
-export function TableChart({ headers, rows, title, note, cells, table }: {
+export interface TablePeriod { label: string; headers: string[]; rows: string[][]; table: ReactNode }
+
+export function TableChart({ headers, rows, title, note, cells, table, periods }: {
   headers: string[]; rows: string[][]; title: string; note: string; cells: ReactNode[][]; table: ReactNode;
+  /** Same chart over several periods: one period switch, shared metric choice. */
+  periods?: TablePeriod[];
 }) {
-  const model = useMemo(() => buildModel(headers, rows, plain(title), note), [headers, rows, title, note]);
+  const [pi, setPi] = useState(0);
+  const cur = periods && periods.length > 1 ? periods[Math.min(pi, periods.length - 1)] : null;
+  const H = cur ? cur.headers : headers;
+  const R = cur ? cur.rows : rows;
+  const T = cur ? cur.table : table;
+  const model = useMemo(() => buildModel(H, R, plain(title), note), [H, R, title, note]);
   const [showTable, setShowTable] = useState(false);
   if (model.kind === 'cards') return <Cards model={model} cells={cells} />;
   const Body = { kpi: KpiChart, area: AreaChart, heatmap: HeatChart, grouped: GroupedChart, bars: BarsChart }[model.kind];
   return (
-    <figure className="rc rc-chart" data-rc-kind={model.kind} data-rc-title={model.title + (note ? ' — ' + note : '')}>
+    <figure className="rc rc-chart" data-rc-kind={model.kind} data-rc-title={model.title + (note ? ' — ' + note : '')} data-rc-period={cur ? cur.label : undefined}>
       <figcaption className="rc-head">
         <span className="rc-kind">{CHART_KIND_FA[model.kind]}</span>
         <strong><Mixed text={note ? model.title + ' · ' + note : model.title} /></strong>
       </figcaption>
-      {showTable ? <div className="rc-table">{table}</div> : (
+      {periods && periods.length > 1 && (
+        <div className="rc-chips" role="tablist" aria-label="انتخاب بازهٔ زمانی">
+          {periods.map((p, i) => (
+            <button key={p.label} type="button" role="tab" aria-selected={i === pi} onClick={() => setPi(i)}>{p.label}</button>
+          ))}
+        </div>
+      )}
+      {showTable ? <div className="rc-table">{T}</div> : (
         <>
           <div className="rc-stack"><Body model={model} /></div>
           {model.kind !== 'kpi' && <div className="rc-hint center">برای دیدن همهٔ جزئیات، روی هر مورد بزنید.</div>}

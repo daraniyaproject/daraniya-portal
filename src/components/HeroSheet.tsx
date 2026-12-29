@@ -16,6 +16,7 @@ interface HeroSheetProps {
   loading: boolean;
   error: string | null;
   onRetry: () => void;
+  onOpenRoster?: () => void;
 }
 
 export function HeroSheet({
@@ -23,6 +24,7 @@ export function HeroSheet({
   loading,
   error,
   onRetry,
+  onOpenRoster,
 }: HeroSheetProps) {
   const pv = data?.manifest.portfolio_version;
   const totalTrades = data?.results.meta.total_trades ?? 1828;
@@ -155,7 +157,7 @@ export function HeroSheet({
                   href="#charts-23"
                   onClick={(e) => {
                     e.preventDefault();
-                    scrollToChapter(document.querySelector('#charts-23'));
+                    onOpenRoster?.();
                   }}
                   className="inline-flex items-center rounded-xl border border-slate-300/90 dark:border-slate-700/90 px-4 py-2.5 text-sm font-medium text-slate-800 dark:text-slate-200 hover:border-[#38BDF8]/80 dark:hover:border-[#D4AF37]/80 transition-colors whitespace-nowrap shrink-0"
                 >

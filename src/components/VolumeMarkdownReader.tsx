@@ -32,9 +32,13 @@ import {
 import { LuxuryArtworkStage } from './LuxuryArtworkStage';
 import { rehypePersianTypography, textOf, type HNode } from '../reader/typography';
 import { rehypeCloudSlot, rehypeTableTitles } from '../reader/rehypeSlots';
-import { TableChart } from '../reader/TableChart';
+import { TableChart, type TablePeriod } from '../reader/TableChart';
+import { CombinedEquityChart, UnifiedMonthlyChart } from '../reader/Vol3MergedCharts';
+import { ReaderRoster, WindowCards, type ReaderRosterData } from '../reader/ReaderRoster';
+import type { DaraniyaDatasets } from '../data/types';
 
 const CloudContext = createContext<ReactNode>(null);
+const Vol3Context = createContext<(ReaderRosterData & { gray2y: TablePeriod | null; monthly2026: ReactNode }) | null>(null);
 const REMARK = [remarkGfm];
 const REHYPE_BASE = [rehypePersianTypography];
 const REHYPE_VOL3 = [rehypeTableTitles, rehypePersianTypography];
@@ -64,6 +68,8 @@ interface VolumeMarkdownReaderProps {
   onBack: () => void;
   onSelectVolume: (nextId: VolumeId) => void;
   cloud?: ReactNode;
+  roster?: ReaderRosterData;
+  rosterAnchor?: string | null;
 }
 
 interface TocHeading {
@@ -152,6 +158,8 @@ export function VolumeMarkdownReader({
   onBack,
   onSelectVolume,
   cloud,
+  roster,
+  rosterAnchor,
 }: VolumeMarkdownReaderProps) {
   const [markdown, setMarkdown] = useState<string | null>(
     () => markdownCache.get(volumeId) ?? null,
@@ -265,6 +273,24 @@ export function VolumeMarkdownReader({
     };
   }, [headings, markdown]);
 
+  // Deep link (#charts-23): scroll to the roster once the volume text is rendered.
+  useEffect(() => {
+    if (!rosterAnchor || loading || markdown === null) return;
+    let tries = 0;
+    let timer = 0;
+    const go = () => {
+      const el = document.getElementById(rosterAnchor);
+      if (el) {
+        el.scrollIntoView({ behavior: 'auto', block: 'start' });
+        if (tries++ < 6) timer = window.setTimeout(go, 350);
+      } else if (tries++ < 20) {
+        timer = window.setTimeout(go, 150);
+      }
+    };
+    timer = window.setTimeout(go, 200);
+    return () => window.clearTimeout(timer);
+  }, [rosterAnchor, loading, markdown, volumeId]);
+
   const scrollToHeading = (id: string) => {
     setMobileTocOpen(false);
     setActiveHeadingId(id);
@@ -273,8 +299,6 @@ export function VolumeMarkdownReader({
       el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   };
-
-  const fileName = markdownUrl.split('/').pop() ?? '';
 
   return (
     <div
@@ -474,10 +498,6 @@ export function VolumeMarkdownReader({
                 </span>
                 <span aria-hidden="true">·</span>
                 <span>{volumeMeta.dateLabel}</span>
-                <span aria-hidden="true">·</span>
-                <span className="inline-block font-mono tabular-nums" dir="ltr">
-                  {fileName}
-                </span>
               </div>
 
               <LuxuryArtworkStage
@@ -535,7 +555,7 @@ export function VolumeMarkdownReader({
             {/* Complete Original Markdown Content (Verbatim, Zero Omissions) */}
             {!loading && !error && markdown !== null && (
               <CloudContext.Provider value={volumeId === 'vol4' ? cloud : null}>
-              <MarkdownArticleBody key={volumeId} volumeId={volumeId} markdown={markdown} headings={headings} />
+              <MarkdownArticleBody key={volumeId} volumeId={volumeId} markdown={markdown} headings={headings} roster={roster} />
             </CloudContext.Provider>
             )}
 
@@ -565,12 +585,46 @@ export function VolumeMarkdownReader({
   );
 }
 
+/** Raw Markdown tables in document order, cells as plain text. */
+function parseMarkdownTables(markdown: string): { headers: string[]; rows: string[][] }[] {
+  const out: { headers: string[]; rows: string[][] }[] = [];
+  const lines = markdown.split(/\r?\n/);
+  const cells = (l: string) => l.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.replace(/[`*]/g, '').replace(/\s+/g, ' ').trim());
+  for (let i = 0; i < lines.length - 1; i++) {
+    if (!lines[i].trim().startsWith('|') || !/^\|[\s:|-]+\|?\s*$/.test(lines[i + 1].trim())) continue;
+    const headers = cells(lines[i]);
+    const rows: string[][] = [];
+    let j = i + 2;
+    for (; j < lines.length && lines[j].trim().startsWith('|'); j++) rows.push(cells(lines[j]));
+    out.push({ headers, rows });
+    i = j - 1;
+  }
+  return out;
+}
+
+function RawTable({ headers, rows }: { headers: string[]; rows: string[][] }) {
+  return (
+    <div className="md-table my-7 w-full max-w-full min-w-0 overflow-x-auto rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#0B111E] shadow-xs">
+      <table className="w-full min-w-[540px] border-collapse text-right text-sm tabular-nums">
+        <thead className="bg-slate-100/85 dark:bg-[#11192B] border-b border-slate-200 dark:border-slate-800">
+          <tr>{headers.map((h, i) => <th key={i} className="px-4 py-3.5 text-right text-xs sm:text-[13px] font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap">{h}</th>)}</tr>
+        </thead>
+        <tbody className="divide-y divide-slate-200/75 dark:divide-slate-800/75">
+          {rows.map((r, i) => <tr key={i}>{r.map((c, k) => <td key={k} className="px-4 py-3 text-right text-[13px] sm:text-sm leading-relaxed text-slate-700 dark:text-slate-300 align-top">{c}</td>)}</tr>)}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 const MarkdownArticleBody = memo(function MarkdownArticleBody({
   volumeId,
   markdown,
   headings,
+  roster,
 }: {
   volumeId: VolumeId;
+  roster?: ReaderRosterData;
   markdown: string;
   headings: TocHeading[];
 }) {
@@ -583,6 +637,9 @@ const MarkdownArticleBody = memo(function MarkdownArticleBody({
   }
 
   const consumed = new Map<string, number>();
+  const mdTables = useMemo(() => (volumeId === 'vol3' ? parseMarkdownTables(markdown) : []), [volumeId, markdown]);
+  const gray2y = mdTables.find((t) => t.headers[0] === 'منطقهٔ ورود' && t.rows.length === 5 && t !== mdTables.find((u) => u.headers[0] === 'منطقهٔ ورود'));
+  const t2026 = mdTables.find((t) => /۲۰۲۶/.test(t.headers[0] ?? '') && t.headers.some((h) => /معادل دلاری/.test(h)) && !t.headers.some((h) => /معاملات/.test(h)));
   const resolveHeadingId = (
     level: 1 | 2 | 3,
     children: ReactNode,
@@ -635,11 +692,14 @@ const MarkdownArticleBody = memo(function MarkdownArticleBody({
         {children}
       </h4>
     ),
-    p: ({ children }) => (
+    p: ({ children }) => {
+      if (volumeId === 'vol3' && /^در افق دو سالهٔ مشترک نیز همین پنج محله/.test(extractReactText(children).trim())) return null;
+      return (
       <p className="my-5 text-[15.5px] sm:text-[16.5px] leading-[2.05] text-slate-700 dark:text-slate-300">
         {children}
       </p>
-    ),
+      );
+    },
     ul: ({ children }) => (
       <ul className="my-5 pr-6 list-disc space-y-2.5 text-[15.5px] sm:text-[16px] leading-[1.95] text-slate-700 dark:text-slate-300 marker:text-sky-600 dark:marker:text-[#D4AF37]">
         {children}
@@ -692,14 +752,46 @@ const MarkdownArticleBody = memo(function MarkdownArticleBody({
           </div>
         );
         if (volumeId !== 'vol3' || !node) return table;
+        const title = String((node as unknown as HNode).properties?.dataTitle ?? '');
+        const note0 = String((node as unknown as HNode).properties?.dataNote ?? '');
+        if (/پنج رنگ/.test(title) && /دو ساله/.test(note0)) return null;
+        if (/ردپای ماه‌به‌ماهِ سال ۲۰۲۶/.test(title)) {
+          return (
+            <p className="rc-pointer" data-monthly-pointer="true">
+              نقشهٔ ماه‌به‌ماهِ سال ۲۰۲۶ برای هر چهار موتور و سبد، همراه با معادل دلاری، در نمودار مشترکِ{' '}
+              <a href="#vol3-monthly" onClick={(e) => { e.preventDefault(); document.getElementById('vol3-monthly')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} className="font-medium text-sky-700 dark:text-[#38BDF8] underline decoration-sky-500/40 underline-offset-4">«ماه‌به‌ماهِ دو سال مشترک ۲۰۲۵–۲۰۲۶»</a>
+              {' '}آمده است؛ آن‌جا با انتخاب سال ۲۰۲۶ همین عددها دیده می‌شوند.
+            </p>
+          );
+        }
         const n = node as unknown as HNode;
         const rowsOf = (tag: string) => onlyEls(onlyEls(n).find((c) => c.tagName === tag)).map((tr) => onlyEls(tr).map((c) => clean(textOf(c))));
         const headers = rowsOf('thead')[0] ?? [];
         const body = reactChildren((Array.isArray(children) ? children.filter(isValidElement)[1] : null) as ReactNode);
         const cells = body.map((tr) => reactChildren(tr).map((td) => (isValidElement<{ children?: ReactNode }>(td) ? td.props.children : null)));
-        return (
-          <TableChart headers={headers} rows={rowsOf('tbody')} title={String(n.properties?.dataTitle ?? '')} note={String(n.properties?.dataNote ?? '')} cells={cells} table={table} />
+        const rows = rowsOf('tbody');
+        const chart = /پنج رنگ/.test(title) && gray2y ? (
+          <TableChart headers={headers} rows={rows} title={title} note="" cells={cells} table={table}
+            periods={[{ label: 'تمام تاریخچه', headers, rows, table }, { label: 'دو سالهٔ مشترک', headers: gray2y.headers, rows: gray2y.rows, table: <RawTable headers={gray2y.headers} rows={gray2y.rows} /> }]} />
+        ) : /مسیر سرمایهٔ سادهٔ سبد/.test(title) ? (
+          <CombinedEquityChart headers={headers} rows={rows} title={title} table={table} />
+        ) : /ماه‌به‌ماهِ دو سال مشترک/.test(title) ? (
+          <UnifiedMonthlyChart headers={headers} rows={rows} title={title} tables={<>{table}{t2026 && <RawTable headers={t2026.headers} rows={t2026.rows} />}</>} />
+        ) : /تک‌تک چارت‌ها/.test(title) ? (
+          roster ? <ReaderRoster src={roster} barView={<TableChart headers={headers} rows={rows} title={title} note={note0} cells={cells} table={table} />} />
+            : <TableChart headers={headers} rows={rows} title={title} note={note0} cells={cells} table={table} />
+        ) : (
+          <TableChart headers={headers} rows={rows} title={title} note={note0} cells={cells} table={table} />
         );
+        if (/چهار پنجرهٔ زمانی/.test(title)) {
+          return (
+            <>
+              <WindowCards data={roster?.data ?? null} />
+              {chart}
+            </>
+          );
+        }
+        return chart;
       },
     thead: ({ children }) => (
       <thead className="bg-slate-100/85 dark:bg-[#11192B] border-b border-slate-200 dark:border-slate-800">

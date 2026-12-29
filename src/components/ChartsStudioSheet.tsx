@@ -4,10 +4,6 @@ import { RefreshCw } from 'lucide-react';
 import type { DaraniyaDatasets, ThemeMode } from '../data/types';
 import { SERIES_DEFS } from '../three/charts/chartUtils';
 import {
-  Chart2MonthlyReturns2D,
-  type Monthly2DMode,
-} from './charts2d/Chart2MonthlyReturns2D';
-import {
   Chart3WindowComparison2D,
   type ComparisonMetricKey,
 } from './charts2d/Chart3WindowComparison2D';
@@ -21,15 +17,9 @@ interface ChartsStudioSheetProps {
   onRetry: () => void;
 }
 
-type ActiveStudioTab = 'chart2' | 'chart3' | 'chart4';
+type ActiveStudioTab = 'chart3' | 'chart4';
 
 const STUDIO_TABS: { id: ActiveStudioTab; label: string; subtitle: string }[] = [
-  {
-    id: 'chart2',
-    label: 'نمودار ۲ · بازدهی ۲۴ ماهه',
-    subtitle:
-      'نمودار میله‌ای با خط مبنای صفر (سبد ترکیبی) + ماتریس حرارتی ۲۴ ماههٔ ۴ موتور با درصد دقیق هر سلول',
-  },
   {
     id: 'chart3',
     label: 'نمودار ۳ · مقایسهٔ بازه‌ها و موتورها',
@@ -57,14 +47,12 @@ export function ChartsStudioSheet({
   error,
   onRetry,
 }: ChartsStudioSheetProps) {
-  const [activeTab, setActiveTab] = useState<ActiveStudioTab>('chart2');
-  const [monthlyMode, setMonthlyMode] = useState<Monthly2DMode>('bars');
+  const [activeTab, setActiveTab] = useState<ActiveStudioTab>('chart3');
   const [compMetric, setCompMetric] =
     useState<ComparisonMetricKey>('net_return_pct');
   const [equitySeries, setEquitySeries] = useState<string>(SERIES_DEFS[0].key);
 
   const vol3 = data?.vol3 ?? null;
-  const portfolioMonthly = vol3?.monthly_2025_2026?.[SERIES_DEFS[0].key];
   const currentTabMeta =
     STUDIO_TABS.find((t) => t.id === activeTab) ?? STUDIO_TABS[0];
 
@@ -94,7 +82,7 @@ export function ChartsStudioSheet({
             </p>
           </div>
 
-          {/* 3-Tab Studio Switcher */}
+          {/* Studio chart switcher */}
           <div
             role="tablist"
             aria-label="انتخاب نمودار کمی"
@@ -124,73 +112,6 @@ export function ChartsStudioSheet({
 
         {/* Context-Specific Interactive Control Strip */}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          {activeTab === 'chart2' && (
-            <>
-              <div
-                role="group"
-                aria-label="نمای بازدهی ماهانه"
-                className="flex w-full sm:w-auto max-w-full min-w-0 flex-wrap items-center gap-1 rounded-xl bg-slate-200/80 dark:bg-slate-900 p-1"
-              >
-                <button
-                  type="button"
-                  onClick={() => setMonthlyMode('bars')}
-                  className={`rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    monthlyMode === 'bars'
-                      ? 'bg-white dark:bg-slate-800 text-slate-950 dark:text-white shadow-xs'
-                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-slate-100'
-                  }`}
-                >
-                  نمودار میله‌ای ۲۴ ماهه (سبد ترکیبی)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMonthlyMode('heatmap')}
-                  className={`rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    monthlyMode === 'heatmap'
-                      ? 'bg-white dark:bg-slate-800 text-slate-950 dark:text-white shadow-xs'
-                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-slate-100'
-                  }`}
-                >
-                  ماتریس حرارتی ۴ موتور (E1–E4 × ۲۴ ماه)
-                </button>
-              </div>
-
-              {portfolioMonthly && (
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600 dark:text-slate-400">
-                  <span>
-                    ماه‌های مثبت:{' '}
-                    <strong
-                      className="inline-block font-mono text-emerald-600 dark:text-emerald-400 tabular-nums"
-                      dir="ltr"
-                    >
-                      {portfolioMonthly.positive_months}/24
-                    </strong>
-                  </span>
-                  <span>
-                    بهترین ماه:{' '}
-                    <strong
-                      className="inline-block font-mono text-cyan-600 dark:text-cyan-400 tabular-nums"
-                      dir="ltr"
-                    >
-                      {portfolioMonthly.best_month.month} (+
-                      {portfolioMonthly.best_month.return_pct.toFixed(2)}%)
-                    </strong>
-                  </span>
-                  <span>
-                    بدترین ماه:{' '}
-                    <strong
-                      className="inline-block font-mono text-rose-600 dark:text-rose-400 tabular-nums"
-                      dir="ltr"
-                    >
-                      {portfolioMonthly.worst_month.month} (
-                      {portfolioMonthly.worst_month.return_pct.toFixed(2)}%)
-                    </strong>
-                  </span>
-                </div>
-              )}
-            </>
-          )}
-
           {activeTab === 'chart3' && (
             <>
               <div
@@ -297,9 +218,6 @@ export function ChartsStudioSheet({
 
         {!loading && !error && vol3 && (
           <>
-            {activeTab === 'chart2' && (
-              <Chart2MonthlyReturns2D vol3={vol3} mode={monthlyMode} />
-            )}
             {activeTab === 'chart3' && (
               <Chart3WindowComparison2D vol3={vol3} metric={compMetric} />
             )}

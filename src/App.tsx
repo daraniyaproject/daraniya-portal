@@ -2,7 +2,6 @@ import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } f
 import { ChartsStudioSheet } from './components/ChartsStudioSheet';
 import { ClusteringStudioSheet } from './components/ClusteringStudioSheet';
 import { HeroSheet } from './components/HeroSheet';
-import { LiveDataRosterSheet } from './components/LiveDataRosterSheet';
 import { TopNav } from './components/TopNav';
 import { Volume3EquityCard2D } from './components/Volume3EquityCard2D';
 import { VolumeMarkdownReader } from './components/VolumeMarkdownReader';
@@ -68,6 +67,20 @@ export default function App() {
 
   const [activeReaderVolumeId, setActiveReaderVolumeId] =
     useState<VolumeId | null>(null);
+  const [readerAnchor, setReaderAnchor] = useState<string | null>(null);
+
+  // #charts-23 used to be its own section; it now lives inside the Volume 3 reader.
+  useEffect(() => {
+    const open = () => {
+      if (window.location.hash === '#charts-23') {
+        setReaderAnchor('charts-23');
+        setActiveReaderVolumeId('vol3');
+      }
+    };
+    open();
+    window.addEventListener('hashchange', open);
+    return () => window.removeEventListener('hashchange', open);
+  }, []);
   const savedScrollYRef = useRef<number>(0);
   const mainRef = useRef<HTMLElement>(null);
 
@@ -128,6 +141,10 @@ export default function App() {
 
   const handleCloseVolumeReader = useCallback(() => {
     const restoreY = savedScrollYRef.current;
+    setReaderAnchor(null);
+    if (window.location.hash === '#charts-23') {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
     setActiveReaderVolumeId(null);
     window.requestAnimationFrame(() => {
       window.scrollTo({ top: restoreY, behavior: 'auto' });
@@ -143,6 +160,8 @@ export default function App() {
         onToggleTheme={toggleTheme}
         onBack={handleCloseVolumeReader}
         onSelectVolume={(nextId) => setActiveReaderVolumeId(nextId)}
+        roster={{ data, loading, error, onRetry: retry, theme }}
+        rosterAnchor={readerAnchor}
         cloud={
           <ClusteringStudioSheet
             embedded
@@ -168,6 +187,11 @@ export default function App() {
           loading={loading}
           error={error}
           onRetry={retry}
+          onOpenRoster={() => {
+            savedScrollYRef.current = window.scrollY;
+            setReaderAnchor('charts-23');
+            setActiveReaderVolumeId('vol3');
+          }}
         />
         <ChapterDwell />
 
@@ -206,15 +230,6 @@ export default function App() {
                     error={error}
                     onRetry={retry}
                   />
-                  <ChapterDwell />
-                  <LiveDataRosterSheet
-                    theme={theme}
-                    data={data}
-                    loading={loading}
-                    error={error}
-                    onRetry={retry}
-                  />
-                  {/* charts-23 is not sticky, so a dwell here would scroll by as a blank void. */}
                 </>
               )}
               {volume.id === 'vol4' && (
