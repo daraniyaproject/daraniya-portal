@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import type { ResultsData, ThemeMode, VolumeId } from '../data/types';
 import { ClusterHeatmap, ClusterPerformance } from './vol4/ClusterInsights';
+import { ClusterRoster3D } from './vol4/ClusterRoster3D';
 import {
   ARTWORK_URLS,
   AUTHOR_SIGNATURE,
@@ -50,8 +51,12 @@ function CloudSlot({ kind }: { kind: string }) {
   const cloud = useContext(CloudContext);
   if (kind === 'true') return <>{cloud}</>;
   // The other clustering charts reuse the data handed to the cloud.
-  const results = isValidElement<{ data?: { results: ResultsData } | null }>(cloud) ? cloud.props.data?.results : null;
+  const results = isValidElement<{ data?: { results: ResultsData } | null; theme?: ThemeMode }>(cloud) ? cloud.props.data?.results : null;
   if (!results) return null;
+  if (kind === 'roster3d') {
+    const theme = isValidElement<{ theme?: ThemeMode }>(cloud) ? cloud.props.theme ?? 'dark' : 'dark';
+    return <ClusterRoster3D id="reader-cluster-roster3d" results={results} theme={theme} />;
+  }
   return kind === 'heatmap' ? <ClusterHeatmap id="reader-cluster-heatmap" results={results} /> : <ClusterPerformance id="reader-cluster-performance" results={results} />;
 }
 

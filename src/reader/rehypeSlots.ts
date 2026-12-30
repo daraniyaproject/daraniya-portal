@@ -25,6 +25,9 @@ function make(mode: 'tables' | 'cloud') {
         const slot = (kind: string): HNode => ({ type: 'element', tagName: 'div', properties: { dataCloudSlot: kind }, children: [] });
         const table = kids.findIndex((k, i) => i > sec && k.tagName === 'table');
         if (table >= 0) kids.splice(table + 1, 0, slot('performance'));
+        // 3D cluster train/OOS chart right after the per-cluster scorecard.
+        const perf = kids.findIndex((k, i) => i > sec && k.properties?.dataCloudSlot === 'performance');
+        if (perf >= 0) kids.splice(perf + 1, 0, slot('roster3d'));
         const first = kids.findIndex((k, i) => i > sec && k.tagName === 'h4');
         if (first >= 0) {
           let lead = first - 1;
