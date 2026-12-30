@@ -19,7 +19,7 @@ import {
 import { ThreeChartViewport } from '../ThreeChartViewport';
 import './vol4.css';
 
-const PERIOD_FA: Record<Period, string> = { train: 'آموزش', oos: 'آزمون' };
+const PERIOD_FA: Record<Period, string> = { train: 'آموزش', oos: 'آزمون', all: 'کل خوشه' };
 
 // Axis domains adapted to the cluster ranges (PF about 1.3-2.3, returns up to the
 // Engine 1 totals), keeping the roster logic: PF=1 plane, log return above the
@@ -71,10 +71,10 @@ interface Toggles {
   oos: boolean;
   arrows: boolean;
   losses: boolean;
-  reference: boolean;
+  all: boolean;
 }
 
-const DEFAULT_TOGGLES: Toggles = { hidden: {}, train: true, oos: true, arrows: true, losses: true, reference: true };
+const DEFAULT_TOGGLES: Toggles = { hidden: {}, train: true, oos: true, arrows: true, losses: true, all: true };
 
 export function ClusterRoster3D({ results, theme, id }: { results: ResultsData; theme: ThemeMode; id?: string }) {
   const { views } = useMemo(() => buildClusterViews(results), [results]);
@@ -89,9 +89,10 @@ export function ClusterRoster3D({ results, theme, id }: { results: ResultsData; 
   const markers = useMemo(() => {
     const map = new Map<string, MarkerInfo>();
     if (!current) return map;
-    for (const s of [...current.series, current.reference]) {
-      map.set(s.id + '-train', { series: s, period: 'train', stats: s.train });
-      map.set(s.id + '-oos', { series: s, period: 'oos', stats: s.oos });
+    for (const s of current.series) {
+      for (const period of ['train', 'oos', 'all'] as Period[]) {
+        map.set(s.id + '-' + period, { series: s, period, stats: s[period] });
+      }
     }
     return map;
   }, [current]);
@@ -112,7 +113,7 @@ export function ClusterRoster3D({ results, theme, id }: { results: ResultsData; 
         sharedIndex: 0,
         sharedCount: 1,
         kind: 'chart',
-        look: m.period === 'train' ? 'soft' : 'solid',
+        look: m.period === 'train' ? 'soft' : m.period === 'all' ? 'whole' : 'solid',
       });
     }
     return out;
@@ -121,7 +122,7 @@ export function ClusterRoster3D({ results, theme, id }: { results: ResultsData; 
   const arrows = useMemo(
     () =>
       current
-        ? [...current.series, current.reference].map((s) => ({ from: s.id + '-train', to: s.id + '-oos', color: s.color }))
+        ? current.series.map((s) => ({ from: s.id + '-train', to: s.id + '-oos', color: s.color }))
         : [],
     [current],
   );
@@ -129,8 +130,8 @@ export function ClusterRoster3D({ results, theme, id }: { results: ResultsData; 
   const visibility = useMemo<RosterVisibility>(() => {
     const ids: Record<string, boolean> = {};
     for (const [mid, m] of markers) {
-      const seriesOn = m.series.reference ? t.reference : !t.hidden[m.series.id];
-      ids[mid] = seriesOn && (m.period === 'train' ? t.train : t.oos);
+      const seriesOn = !t.hidden[m.series.id];
+      ids[mid] = seriesOn && t[m.period];
     }
     return {
       charts: {},
@@ -163,8 +164,7 @@ export function ClusterRoster3D({ results, theme, id }: { results: ResultsData; 
           markerShape: 'crystal',
           palette: PALETTE,
           spin: 0.25,
-          beLabelPos: [-6.6, 1.3, 5.2],
-          beLabelPosNarrow: [-4.3, 2.2, 5.0],
+          autoLayoutLabels: true,
           radiusScale: 1.15,
           noNameLabels: true,
         },
@@ -193,8 +193,8 @@ export function ClusterRoster3D({ results, theme, id }: { results: ResultsData; 
                 {picked.series.nameFa && <span>{picked.series.nameFa}</span>}
               </div>
               <div className="text-slate-600 dark:text-slate-300">
-                دورهٔ {PERIOD_FA[picked.period]}
-                {picked.period === 'train' ? ' (بلور نیمه‌شفاف)' : ' (بلور توپر)'}
+                {picked.period === 'all' ? 'کل خوشه: آموزش و آزمون با هم' : 'دورهٔ ' + PERIOD_FA[picked.period]}
+                {picked.period === 'train' ? ' (بلور نیمه‌شفاف)' : picked.period === 'all' ? ' (بلور بزرگ با قاب بیرونی)' : ' (بلور توپر)'}
               </div>
               {(
                 [
@@ -218,7 +218,7 @@ export function ClusterRoster3D({ results, theme, id }: { results: ResultsData; 
         }
       : null;
 
-  const chip = (key: string, on: boolean, onClick: () => void, label: React.ReactNode, accent: string, shape: 'diamond' | 'soft' | 'line' = 'diamond') => (
+  const chip = (key: string, on: boolean, onClick: () => void, label: React.ReactNode, accent: string, shape: 'diamond' | 'soft' | 'whole' | 'line' = 'diamond') => (
     <button
       key={key}
       type="button"
@@ -226,7 +226,7 @@ export function ClusterRoster3D({ results, theme, id }: { results: ResultsData; 
       data-cv-chip={key}
       onClick={onClick}
       className={
-        'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap cursor-pointer transition-colors ' +
+        'inline-flex items-center gap-1.5 rounded-full border px-2 py-1 text-[11px] font-semibold whitespace-nowrap cursor-pointer transition-colors ' +
         (on
           ? 'border-indigo-400/70 dark:border-teal-400/60 bg-indigo-50 dark:bg-[#151a3a] text-slate-950 dark:text-white'
           : 'border-slate-300/60 dark:border-slate-800 bg-transparent text-slate-400 dark:text-slate-500 line-through decoration-slate-400/60')
@@ -237,7 +237,7 @@ export function ClusterRoster3D({ results, theme, id }: { results: ResultsData; 
         className={
           'inline-block shrink-0 ' +
           (shape === 'line' ? 'h-[2px] w-3.5 rounded-full' : 'h-2.5 w-2.5 rotate-45 rounded-[1px] ') +
-          (shape === 'soft' ? ' border-2 bg-transparent' : '')
+          (shape === 'soft' ? ' border-2 bg-transparent' : shape === 'whole' ? ' h-3 w-3 border-2 border-current outline outline-1 outline-offset-1' : '')
         }
         style={
           shape === 'soft'
@@ -249,7 +249,7 @@ export function ClusterRoster3D({ results, theme, id }: { results: ResultsData; 
     </button>
   );
 
-  const rows = [...current.series, current.reference];
+  const rows = current.series;
 
   return (
     <section id={id} className="rc rc-chart v4 space-y-3" data-v4="cluster-roster" data-cv-model={current.key} dir="rtl">
@@ -259,7 +259,7 @@ export function ClusterRoster3D({ results, theme, id }: { results: ResultsData; 
       </div>
       <p className="v4-text leading-loose">
         هر خوشه دو بار رسم شده است: یک بلور نیمه‌شفاف برای دورهٔ آموزش و یک بلور توپر برای دورهٔ آزمونِ ندیده، و فلشی از اولی به دومی.
-        فلش کوتاه یعنی خوشه پایدار مانده و فلش بلند یعنی رفتارش در دورهٔ آزمون عوض شده است.
+        بلور بزرگ‌ترِ دارای قاب بیرونی، «کل خوشه» است و آمار هر خوشه را در آموزش و آزمون با هم نشان می‌دهد. فلش کوتاه یعنی خوشه پایدار مانده و فلش بلند یعنی رفتارش در دورهٔ آزمون عوض شده است.
       </p>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -321,9 +321,9 @@ export function ClusterRoster3D({ results, theme, id }: { results: ResultsData; 
                 s.css,
               ),
             )}
-            {chip('reference', t.reference, () => setT((x) => ({ ...x, reference: !x.reference })), 'کل موتور ۱', current.reference.css)}
             {chip('train', t.train, () => setT((x) => ({ ...x, train: !x.train })), 'آموزش', '#818cf8', 'soft')}
             {chip('oos', t.oos, () => setT((x) => ({ ...x, oos: !x.oos })), 'آزمون', '#818cf8')}
+            {chip('all', t.all, () => setT((x) => ({ ...x, all: !x.all })), 'کل خوشه', '#6366f1', 'whole')}
             {chip('arrows', t.arrows, () => setT((x) => ({ ...x, arrows: !x.arrows })), 'فلش جابه‌جایی', '#2dd4bf', 'line')}
             {chip('losses', t.losses, () => setT((x) => ({ ...x, losses: !x.losses })), 'ضررها', '#F87171')}
           </div>
@@ -335,13 +335,14 @@ export function ClusterRoster3D({ results, theme, id }: { results: ResultsData; 
             cameraPosition={[6.2, 4.2, 12.6]}
             cameraTarget={[0, 0.2, 0]}
             fitPoints={FIT_POINTS}
+            desktopFitScale={0.9}
             fov={42}
             minDistance={5}
             maxDistance={28}
             autoRotateDefault
             autoRotateSpeed={0.45}
             ariaLabel="نمودار سه‌بعدی بلورهای خوشه‌های موتور ۱، آموزش در برابر آزمون"
-            className="roster-3d-viewport h-[460px] sm:h-[540px] lg:h-[760px]"
+            className="roster-3d-viewport h-[460px] sm:h-[540px] lg:h-[640px]"
             onFallback2D={() => setView('table')}
             tooltip={tooltip}
           />
@@ -354,6 +355,10 @@ export function ClusterRoster3D({ results, theme, id }: { results: ResultsData; 
             <span className="inline-flex items-center gap-1.5">
               <span className="inline-block h-2.5 w-2.5 rotate-45 rounded-[1px] bg-indigo-400" aria-hidden="true" />
               <span>بلور توپر: دورهٔ آزمون</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="inline-block h-3 w-3 rotate-45 rounded-[1px] border border-indigo-700 bg-indigo-400" aria-hidden="true" />
+              <span>بلور بزرگ با قاب بیرونی: کل خوشه (آموزش و آزمون با هم)</span>
             </span>
             <span>فلش: جابه‌جایی خوشه از آموزش به آزمون</span>
             <span>اندازهٔ بلور: تعداد معاملات</span>
@@ -390,9 +395,9 @@ function ClusterTable({ rows, model }: { rows: ClusterSeries[]; model: string })
   ];
   return (
     <div className="space-y-5" data-cv-table="true">
-      {(['train', 'oos'] as Period[]).map((p) => (
+      {(['train', 'oos', 'all'] as Period[]).map((p) => (
         <div key={p} className="overflow-hidden rounded-2xl border border-indigo-200/80 dark:border-indigo-900/70 bg-white dark:bg-[#0B111E]">
-          <div className="px-4 pt-3 pb-2 text-sm font-bold text-indigo-700 dark:text-teal-300">دورهٔ {PERIOD_FA[p]}</div>
+          <div className="px-4 pt-3 pb-2 text-sm font-bold text-indigo-700 dark:text-teal-300">{p === 'all' ? 'کل خوشه (آموزش و آزمون با هم)' : 'دورهٔ ' + PERIOD_FA[p]}</div>
           <ul className="divide-y divide-slate-200/65 dark:divide-slate-800/65 sm:hidden">
             {rows.map((s) => (
               <li key={s.id} className="px-4 py-3 space-y-2">

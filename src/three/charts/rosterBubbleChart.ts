@@ -23,7 +23,7 @@ export interface RosterBubble {
   /** 'chart' (default), 'engine' aggregate or 'portfolio' aggregate. */
   kind?: RosterBubbleKind;
   /** 'soft' draws a translucent sphere (e.g. a training-period sphere). */
-  look?: 'solid' | 'soft';
+  look?: 'solid' | 'soft' | 'whole';
 }
 
 export interface RosterBubblePick {
@@ -106,6 +106,9 @@ export interface RosterSceneOptions {
   beLabelPos?: [number, number, number];
   /** PF=1 label position on narrow screens (falls back to beLabelPos). */
   beLabelPosNarrow?: [number, number, number];
+  /** Cluster chart: keep axis labels inside the canvas and place the PF=1 label
+   *  on the top-back edge of its plane, avoiding every other label. */
+  autoLayoutLabels?: boolean;
 }
 
 // Desktop uses a wider floor so the tall bipolar scene fills the wide card.
@@ -412,9 +415,11 @@ export function createRosterBubbleBuilder(
     }
 
     // Axis titles: Persian + English term, two stacked sprites each.
+    const titlePairs: THREE.Sprite[][] = [];
     const title = (fa: string, en: string, color: string, border: string, pos: [number, number, number]) => {
-      add(makeLabel(fa, { color, border, rtl: true, fontPx: 42 }, labelH * 1.12, maxAniso, textures), pos[0], pos[1], pos[2]);
-      add(makeLabel(en, { color, border, fontPx: 34 }, labelH * 0.92, maxAniso, textures), pos[0], pos[1] - labelH * 1.05, pos[2]);
+      const a = add(makeLabel(fa, { color, border, rtl: true, fontPx: 42 }, labelH * 1.12, maxAniso, textures), pos[0], pos[1], pos[2]);
+      const b = add(makeLabel(en, { color, border, fontPx: 34 }, labelH * 0.92, maxAniso, textures), pos[0], pos[1] - labelH * 1.05, pos[2]);
+      titlePairs.push([a, b]);
     };
     // Titles are anchored in 3D at the end of their own axis line, so they
     // follow that axis when the chart rotates.
@@ -447,13 +452,23 @@ export function createRosterBubbleBuilder(
     ]);
 
     // Aid labels (kept small and quiet).
-    const bePos = narrow && options.beLabelPosNarrow ? options.beLabelPosNarrow : options.beLabelPos;
+    const bePos: [number, number, number] | undefined = options.autoLayoutLabels
+      ? [beX, HEIGHT + labelH * 0.75, -HALF]
+      : narrow && options.beLabelPosNarrow ? options.beLabelPosNarrow : options.beLabelPos;
+    const beShort = !!options.autoLayoutLabels && narrow;
     const beLabel = add(
-      makeLabel('مرز سوددهی PF=1', { color: '#fecdd3', border: 'rgba(251,113,133,0.8)', rtl: true, fontPx: 34 }, labelH * 0.85, maxAniso, textures),
+      makeLabel(
+        beShort ? 'PF=1' : 'مرز سوددهی PF=1',
+        { color: '#fecdd3', border: 'rgba(251,113,133,0.8)', rtl: !beShort, fontPx: 34 },
+        labelH * (beShort ? 0.7 : 0.85),
+        maxAniso,
+        textures,
+      ),
       bePos ? bePos[0] : beX - (narrow ? 0.2 : 0.4),
       bePos ? bePos[1] : HEIGHT * (options.beLabelFrac ?? 0.62),
       bePos ? bePos[2] : -HALF - 0.3,
     );
+    beLabel.name = 'pf1-label';
     beLabel.renderOrder = 19;
     // ---------- Spheres ----------
     const sphereGeo = new THREE.SphereGeometry(1, narrow ? 28 : 40, narrow ? 20 : 28);
@@ -467,7 +482,8 @@ export function createRosterBubbleBuilder(
     const discEdges = new THREE.EdgesGeometry(discGeo);
     const spinRecs: THREE.Object3D[] = [];
     const chartBubbles = bubbles.filter((b) => (b.kind ?? 'chart') === 'chart');
-    const tradesList = chartBubbles.map((b) => b.sizeTrades);
+    const tradesList = chartBubbles.filter((b) => b.look !== 'whole').map((b) => b.sizeTrades);
+    let sceneTheme: ThemeMode = theme;
     const tMin = Math.min(...tradesList);
     const tMax = Math.max(...tradesList);
     const radiusOf = (t: number) => {
@@ -504,7 +520,7 @@ export function createRosterBubbleBuilder(
       const kind: RosterBubbleKind = b.kind ?? 'chart';
       const r =
         kind === 'chart'
-          ? radiusOf(b.sizeTrades)
+          ? (b.look === 'whole' ? radiusOf((tMin + tMax) / 2) * 1.12 : radiusOf(b.sizeTrades))
           : kind === 'engine'
             ? narrow ? 0.5 : 0.56
             : narrow ? 0.66 : 0.74;
@@ -569,6 +585,49 @@ export function createRosterBubbleBuilder(
         );
         edge.scale.setScalar(1.01);
         mesh.add(edge);
+
+        // Light theme: deeper fill and a dark outline for contrast.
+        const darkFill = new THREE.Color(b.color).multiplyScalar(0.45);
+        const darkEdge = new THREE.Color(b.color).multiplyScalar(0.38);
+        const hull = new THREE.Mesh(
+          crystalGeo,
+          new THREE.MeshBasicMaterial({ color: darkEdge, side: THREE.BackSide }),
+        );
+        hull.scale.setScalar(1.2);
+        hull.raycast = () => {};
+        mesh.add(hull);
+        if (b.look === 'whole') {
+          // Whole-cluster crystal: an outer diamond shell distinguishes it.
+          const shell = new THREE.LineSegments(
+            crystalEdges,
+            new THREE.LineBasicMaterial({ color: theme === 'light' ? darkEdge : new THREE.Color(b.color).lerp(new THREE.Color(0xffffff), 0.55), transparent: true, opacity: 1 }),
+          );
+          shell.scale.setScalar(1.3);
+          shell.raycast = () => {};
+          mesh.add(shell);
+          themed.push({
+            apply: (t) => {
+              (shell.material as THREE.LineBasicMaterial).color.copy(
+                t === 'light' ? darkEdge : new THREE.Color(b.color).lerp(new THREE.Color(0xffffff), 0.55),
+              );
+            },
+          });
+        }
+        const applyCrystalTheme = (t: ThemeMode) => {
+          const light = t === 'light';
+          mat.color.copy(light ? darkFill : new THREE.Color(b.color));
+          mat.emissive.copy(light ? darkFill : new THREE.Color(b.color));
+          mat.emissiveIntensity = light ? 0.08 : b.look === 'soft' ? 0.35 : 0.75;
+          mat.clearcoat = light ? 0.25 : 1;
+          mat.iridescence = light ? 0 : 0.35;
+          glow.visible = !light;
+          hull.visible = light;
+          const em = edge.material as THREE.LineBasicMaterial;
+          em.color.copy(light ? darkEdge : new THREE.Color(b.look === 'soft' ? b.color : 0xffffff));
+          em.opacity = light ? 1 : b.look === 'soft' ? 0.95 : 0.35;
+        };
+        applyCrystalTheme(theme);
+        themed.push({ apply: applyCrystalTheme });
       }
 
       if (kind !== 'chart') {
@@ -700,6 +759,24 @@ export function createRosterBubbleBuilder(
         );
         rim.scale.setScalar(1.1);
         mesh.add(rim);
+        if (crystal) {
+          const applyLossTheme = (t: ThemeMode) => {
+            const light = t === 'light';
+            const lightFill = base.clone().multiplyScalar(0.38);
+            mat.color.copy(light ? lightFill : base);
+            mat.emissive.copy(light ? lightFill : base);
+            mat.emissiveIntensity = light ? 0.08 : b.look === 'soft' ? 0.4 : 0.8;
+            mat.opacity = b.look === 'soft' ? (light ? 0.78 : 0.5) : 0.95;
+            rim.visible = !light;
+            mesh.traverse((o) => {
+              if ((o as THREE.LineSegments).isLineSegments) {
+                ((o as THREE.LineSegments).material as THREE.LineBasicMaterial).color.setHex(light ? 0xb91c1c : 0xf87171);
+              }
+            });
+          };
+          applyLossTheme(theme);
+          themed.push({ apply: applyLossTheme });
+        }
         // Thin vertical line from the upward sphere, through the floor, to the loss marker.
         const link = new THREE.Line(
           new THREE.BufferGeometry().setFromPoints([
@@ -811,9 +888,10 @@ export function createRosterBubbleBuilder(
         if (crystal) rec.mesh.scale.set(k, k * 1.3, k);
         else rec.mesh.scale.setScalar(k);
         rec.tag.visible = active && rec.kind === 'chart';
+        if (options.noNameLabels) rec.tag.visible = false;
         const dim = selectedId !== null && rec.b.id !== selectedId;
         const m = rec.mesh.material as THREE.MeshPhysicalMaterial;
-        m.opacity = rec.b.look === 'soft' ? (dim ? 0.2 : 0.42) : dim ? 0.45 : 0.94;
+        m.opacity = rec.b.look === 'soft' ? (dim ? 0.2 : crystal && sceneTheme === 'light' ? 0.68 : 0.42) : dim ? 0.45 : rec.b.look === 'whole' ? 1 : 0.94;
       }
       if (sharedRing) sharedRing.visible = visibility.charts.engine3 ?? true;
       refreshArrows();
@@ -1051,8 +1129,172 @@ export function createRosterBubbleBuilder(
       },
     });
 
+
+    // ---------- Cluster chart only: keep labels inside the canvas ----------
+    const labelHomes = new Map<THREE.Sprite, THREE.Vector3>(labels.map((l) => [l, l.position.clone()]));
+    const paired = new Set<THREE.Sprite>(titlePairs.flat());
+    const labelGroups: THREE.Sprite[][] = [
+      ...titlePairs,
+      ...labels.filter((l) => !paired.has(l) && l !== beLabel).map((l) => [l]),
+    ];
+    const labelSearch: [number, number][] = [];
+    for (let ring = 1; ring <= 40; ring++) {
+      const candidates: [number, number][] = [];
+      for (let ix = -ring; ix <= ring; ix++) candidates.push([ix * 6, -ring * 6], [ix * 6, ring * 6]);
+      for (let iy = -ring + 1; iy < ring; iy++) candidates.push([-ring * 6, iy * 6], [ring * 6, iy * 6]);
+      candidates.sort((a, b) => Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1]));
+      labelSearch.push(...candidates);
+    }
+    const frameCorners: THREE.Vector3[] = [];
+    for (const x of [-HALF - 0.3, HALF + 0.3]) {
+      for (const y of [-DEPTH - 0.4, 0, HEIGHT]) {
+        for (const z of [-HALF - 0.3, HALF + 0.3]) {
+          // Only the floor and the two back walls are drawn.
+          if (y === 0 || x < 0 || z < 0) frameCorners.push(new THREE.Vector3(x, y, z));
+        }
+      }
+    }
+    const layoutClusterLabels = () => {
+      const W = renderer.domElement.clientWidth;
+      const H = renderer.domElement.clientHeight;
+      if (W <= 0 || H <= 0) return;
+      root.updateMatrixWorld(true);
+      camera.updateMatrixWorld();
+      const tanHalf = Math.tan((camera.fov * Math.PI) / 360);
+      for (const l of labels) l.position.copy(labelHomes.get(l)!);
+      root.updateMatrixWorld(true);
+      type B = { x0: number; y0: number; x1: number; y1: number };
+      let frameScale = 1;
+      const box = (sp: THREE.Sprite): B => {
+        const wp = sp.getWorldPosition(new THREE.Vector3());
+        const p = wp.clone().project(camera);
+        const x = ((p.x + 1) / 2) * W;
+        const y = ((1 - p.y) / 2) * H;
+        const k = (frameScale * H) / (2 * tanHalf * Math.max(0.1, camera.position.distanceTo(wp)));
+        const w = sp.scale.x * k;
+        const h = sp.scale.y * k;
+        return { x0: x - w / 2, y0: y - h / 2, x1: x + w / 2, y1: y + h / 2 };
+      };
+
+      // Desktop cluster chart: frame the whole scene and its labels at every
+      // rotation angle, while preserving the user's zoom.
+      if (!narrow) {
+        camera.updateProjectionMatrix();
+        let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+        const include = (q: B) => {
+          x0 = Math.min(x0, q.x0); x1 = Math.max(x1, q.x1);
+          y0 = Math.min(y0, q.y0); y1 = Math.max(y1, q.y1);
+        };
+        for (const q of frameCorners) {
+          const p = q.clone().project(camera);
+          const x = ((p.x + 1) / 2) * W;
+          const y = ((1 - p.y) / 2) * H;
+          include({ x0: x, x1: x, y0: y, y1: y });
+        }
+        for (const l of labels) include(box(l));
+        const base = typeof camera.userData.fittedDistance === 'number'
+          ? camera.userData.fittedDistance
+          : camera.position.distanceTo(controls.target);
+        const zoom = base / Math.max(0.1, camera.position.distanceTo(controls.target));
+        const areaTop = 12;
+        const areaBottom = H - 54;
+        const fit = Math.min(1.35, (W - 24) / Math.max(1, x1 - x0), (areaBottom - areaTop) / Math.max(1, y1 - y0));
+        frameScale = fit * zoom;
+        const tx = W / 2 - frameScale * (x0 + x1) / 2;
+        const ty = (areaTop + areaBottom) / 2 - frameScale * (y0 + y1) / 2;
+        const ox = frameScale - 1 + (2 * tx) / W;
+        const oy = 1 - frameScale - (2 * ty) / H;
+        const e = camera.projectionMatrix.elements;
+        for (let c = 0; c < 4; c++) {
+          e[c * 4] = frameScale * e[c * 4] + ox * e[c * 4 + 3];
+          e[c * 4 + 1] = frameScale * e[c * 4 + 1] + oy * e[c * 4 + 3];
+        }
+        camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+      }
+      const shift = (sp: THREE.Sprite, dx: number, dy: number) => {
+        if (dx === 0 && dy === 0) return;
+        const wp = sp.getWorldPosition(new THREE.Vector3());
+        const p = wp.project(camera);
+        p.x += (dx / W) * 2;
+        p.y -= (dy / H) * 2;
+        p.unproject(camera);
+        // root is at the scene origin and has no transform.
+        sp.position.copy(p);
+        sp.updateMatrixWorld(true);
+      };
+      const margin = 4;
+      const top = 4;
+      const bottom = H - 48; // keep clear of the camera controls
+      for (const group of labelGroups) {
+        const boxes = group.map(box);
+        const x0 = Math.min(...boxes.map((b) => b.x0));
+        const x1 = Math.max(...boxes.map((b) => b.x1));
+        const y0 = Math.min(...boxes.map((b) => b.y0));
+        const y1 = Math.max(...boxes.map((b) => b.y1));
+        let dx = 0;
+        let dy = 0;
+        if (x0 < margin) dx = margin - x0;
+        else if (x1 > W - margin) dx = W - margin - x1;
+        if (y0 < top) dy = top - y0;
+        else if (y1 > bottom) dy = bottom - y1;
+        for (const sp of group) shift(sp, dx, dy);
+      }
+
+      // Keep axis titles and the PF=1 label clear of ticks and crystals.
+      const overlap = (a: B, b: B) =>
+        Math.max(0, Math.min(a.x1 + 3, b.x1) - Math.max(a.x0 - 3, b.x0)) *
+        Math.max(0, Math.min(a.y1 + 3, b.y1) - Math.max(a.y0 - 3, b.y0));
+      const placeFree = (group: THREE.Sprite[], obstacles: B[], maxRing: number) => {
+        const boxes = group.map(box);
+        const home: B = {
+          x0: Math.min(...boxes.map((b) => b.x0)),
+          x1: Math.max(...boxes.map((b) => b.x1)),
+          y0: Math.min(...boxes.map((b) => b.y0)),
+          y1: Math.max(...boxes.map((b) => b.y1)),
+        };
+        let best = { dx: 0, dy: 0, cost: Infinity };
+        const consider = (dx: number, dy: number): boolean => {
+          const a = { x0: home.x0 + dx, x1: home.x1 + dx, y0: home.y0 + dy, y1: home.y1 + dy };
+          if (a.x0 < margin || a.x1 > W - margin || a.y0 < top || a.y1 > bottom) return false;
+          let area = 0;
+          for (const o of obstacles) area += overlap(a, o);
+          const cost = area * 1000 + Math.hypot(dx, dy);
+          if (cost < best.cost) best = { dx, dy, cost };
+          return area === 0;
+        };
+        if (!consider(0, 0)) {
+          for (const [dx, dy] of labelSearch) {
+            if (Math.max(Math.abs(dx), Math.abs(dy)) > maxRing * 6) break;
+            if (consider(dx, dy)) break;
+          }
+        }
+        for (const sp of group) shift(sp, best.dx, best.dy);
+      };
+      const crystalBoxes: B[] = [];
+      for (const rec of recs) {
+        if (!rec.visible) continue;
+        const wp = rec.mesh.getWorldPosition(new THREE.Vector3());
+        const p = wp.clone().project(camera);
+        const k = (frameScale * H) / (2 * tanHalf * Math.max(0.1, camera.position.distanceTo(wp)));
+        const x = ((p.x + 1) / 2) * W;
+        const y = ((1 - p.y) / 2) * H;
+        crystalBoxes.push({ x0: x - rec.baseR * k, x1: x + rec.baseR * k, y0: y - rec.baseR * 1.3 * k, y1: y + rec.baseR * 1.3 * k });
+      }
+      const tickBoxes = labels.filter((l) => !paired.has(l) && l !== beLabel && l.visible).map(box);
+      for (let i = titlePairs.length - 1; i >= 0; i--) {
+        const pair = titlePairs[i];
+        const others = titlePairs.filter((t) => t !== pair).flat().filter((l) => l.visible).map(box);
+        placeFree(pair, [...tickBoxes, ...others, ...crystalBoxes], 16);
+      }
+      const obstacles: B[] = labels.filter((l) => l !== beLabel && l.visible).map(box);
+      obstacles.push(...crystalBoxes);
+      placeFree([beLabel], obstacles, 40);
+    };
+
+
     return {
       update(elapsed) {
+        if (options.autoLayoutLabels) layoutClusterLabels();
         if (options.spin) for (const m of spinRecs) m.rotation.y = elapsed * options.spin;
         followSelection();
         layoutNameTags();
@@ -1070,6 +1312,10 @@ export function createRosterBubbleBuilder(
       },
       onThemeChange(t) {
         themed.forEach((x) => x.apply(t));
+        if (crystal) {
+          sceneTheme = t;
+          refresh();
+        }
       },
       dispose() {
         dom.removeEventListener('pointermove', onMove);

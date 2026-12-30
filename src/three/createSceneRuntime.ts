@@ -60,6 +60,8 @@ export interface SceneRuntimeOptions {
   enableZoom?: boolean;
   /** Optional world-space points (e.g. label extents) that must fit in the frame. */
   fitPoints?: [number, number, number][];
+  /** Optional distance multiplier for wide (non-narrow) viewports. */
+  desktopFitScale?: number;
   build: SceneBuilder;
   onContextLost?: () => void;
   onContextRestored?: () => void;
@@ -161,7 +163,8 @@ export function createSceneRuntime(options: SceneRuntimeOptions): SceneRuntimeCo
       const depth = v.dot(viewDir);
       d = Math.max(d, depth + Math.abs(v.dot(right)) / tanH, depth + Math.abs(v.dot(up)) / tanV);
     }
-    return Math.max(0.8, d / baseDistance);
+    const scale = !narrowView && options.desktopFitScale ? options.desktopFitScale : 1;
+    return Math.max(0.8, (d / baseDistance) * scale);
   };
   let fit = fitFactor(width / height);
   const fitted = baseOffset.clone().multiplyScalar(fit).add(new THREE.Vector3(...cameraTarget));
@@ -169,6 +172,7 @@ export function createSceneRuntime(options: SceneRuntimeOptions): SceneRuntimeCo
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(fov, width / height, 0.1, 140);
   camera.position.copy(fitted);
+  if (options.desktopFitScale) camera.userData.fittedDistance = baseDistance * fit;
 
   const renderer = new THREE.WebGLRenderer({
     antialias: !isMobile,
@@ -393,8 +397,13 @@ export function createSceneRuntime(options: SceneRuntimeOptions): SceneRuntimeCo
       }
     }
 
-    built.update(elapsed, delta);
-    controls.update();
+    if (options.desktopFitScale) {
+      controls.update();
+      built.update(elapsed, delta);
+    } else {
+      built.update(elapsed, delta);
+      controls.update();
+    }
     renderer.render(scene, camera);
   };
 
@@ -452,6 +461,7 @@ export function createSceneRuntime(options: SceneRuntimeOptions): SceneRuntimeCo
     if (Math.abs(nextFit - fit) > 0.01) {
       const k = nextFit / fit;
       fit = nextFit;
+      if (options.desktopFitScale) camera.userData.fittedDistance = baseDistance * fit;
       controls.maxDistance = maxDistance * fit;
       defaultCamPos.copy(baseOffset).setLength(baseDistance * fit).add(defaultTarget);
       const off = camera.position.clone().sub(controls.target).multiplyScalar(k);

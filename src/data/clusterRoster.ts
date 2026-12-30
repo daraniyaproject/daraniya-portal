@@ -2,7 +2,7 @@ import type { ClusterSplitStats, ResultsData } from './types';
 import { CLUSTER_COLORS_HEX } from '../three/charts/chartUtils';
 import { CLUSTER_NAMES } from '../components/vol4/ClusterInsights';
 
-export type Period = 'train' | 'oos';
+export type Period = 'train' | 'oos' | 'all';
 export type ClusterModelKey = 'kmeans_k4' | 'kmeans_optimal' | 'gmm_optimal';
 
 export interface PeriodStats {
@@ -20,16 +20,15 @@ export interface ClusterSeries {
   nameFa: string;
   color: number;
   css: string;
-  reference: boolean;
   train: PeriodStats;
   oos: PeriodStats;
+  all: PeriodStats;
 }
 
 export interface ClusterView {
   key: ClusterModelKey;
   label: string;
   series: ClusterSeries[];
-  reference: ClusterSeries;
 }
 
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
@@ -56,28 +55,14 @@ function stats(s: ClusterSplitStats | undefined): PeriodStats | null {
 const FA_NUM = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹', '۱۰'];
 const faNum = (n: number) => FA_NUM[n] ?? String(n);
 const EXTRA_COLORS = [0xf472b6, 0xfb923c, 0x2dd4bf];
-export const REFERENCE_HEX = 0x64748b;
 
 export function buildClusterViews(results: ResultsData): {
   views: ClusterView[];
   omitted: { key: string; reason: string }[];
 } {
   const a = results.analysis1_unsupervised;
-  const refTrain = stats(results.meta.train);
-  const refOos = stats(results.meta.oos);
   const views: ClusterView[] = [];
   const omitted: { key: string; reason: string }[] = [];
-  if (!refTrain || !refOos) return { views, omitted: [{ key: 'all', reason: 'engine totals incomplete' }] };
-  const reference: ClusterSeries = {
-    id: 'engine1',
-    code: 'E1',
-    nameFa: 'کل موتور ۱',
-    color: REFERENCE_HEX,
-    css: hex(REFERENCE_HEX),
-    reference: true,
-    train: refTrain,
-    oos: refOos,
-  };
 
   const defs: { key: ClusterModelKey; label: string }[] = [
     { key: 'kmeans_k4', label: 'چهار خوشه' },
@@ -86,7 +71,7 @@ export function buildClusterViews(results: ResultsData): {
   ];
   for (const d of defs) {
     if (d.key === 'kmeans_optimal' && a.best_km_K === 4) continue;
-    const clusters = (a[d.key] as { clusters?: { cluster: number; train: ClusterSplitStats; oos: ClusterSplitStats }[] } | undefined)
+    const clusters = (a[d.key] as { clusters?: { cluster: number; train: ClusterSplitStats; oos: ClusterSplitStats; all?: ClusterSplitStats }[] } | undefined)
       ?.clusters;
     if (!clusters || clusters.length === 0) {
       omitted.push({ key: d.key, reason: 'no clusters' });
@@ -97,7 +82,8 @@ export function buildClusterViews(results: ResultsData): {
     clusters.forEach((c, i) => {
       const tr = stats(c.train);
       const oo = stats(c.oos);
-      if (!tr || !oo) bad = 'C' + c.cluster + ' incomplete (train N=' + c.train?.N + ', oos N=' + c.oos?.N + ')';
+      const all = stats(c.all);
+      if (!tr || !oo || !all) bad = 'C' + c.cluster + ' incomplete (train N=' + c.train?.N + ', oos N=' + c.oos?.N + ')';
       const isK4 = d.key === 'kmeans_k4';
       const palette = [...CLUSTER_COLORS_HEX, ...EXTRA_COLORS];
       const color = isK4 ? (CLUSTER_COLORS_HEX[c.cluster] ?? palette[i % palette.length]) : palette[i % palette.length];
@@ -107,16 +93,16 @@ export function buildClusterViews(results: ResultsData): {
         nameFa: isK4 ? (CLUSTER_NAMES[c.cluster] ?? '') : '',
         color,
         css: hex(color),
-        reference: false,
         train: tr ?? { N: 0, PF: 0, WR: 0, NetPct: 0, AvgR: 0, MaxDDPct: 0 },
         oos: oo ?? { N: 0, PF: 0, WR: 0, NetPct: 0, AvgR: 0, MaxDDPct: 0 },
+        all: all ?? { N: 0, PF: 0, WR: 0, NetPct: 0, AvgR: 0, MaxDDPct: 0 },
       });
     });
     if (bad) {
       omitted.push({ key: d.key, reason: bad });
       continue;
     }
-    views.push({ key: d.key, label: d.label, series, reference });
+    views.push({ key: d.key, label: d.label, series });
   }
   return { views, omitted };
 }
