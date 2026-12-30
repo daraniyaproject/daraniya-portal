@@ -371,7 +371,7 @@ export function createRosterBubbleBuilder(
     // bottom end of the same vertical axis.
     title('بازده ساده', 'Net Return · Y', '#6ee7b7', 'rgba(16,185,129,0.95)', [
       -HALF - (narrow ? 0.3 : 0.2),
-      HEIGHT + labelH * (narrow ? 3.3 : 1.9),
+      HEIGHT + labelH * (narrow ? 3.3 : 2.6),
       HALF,
     ]);
     // Drawdown title sits at the bottom end of its own (downward) axis, past -25%.
