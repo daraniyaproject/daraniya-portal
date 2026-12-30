@@ -5,7 +5,7 @@ import { CLUSTER_COLORS_CSS } from '../../three/charts/chartUtils';
 import './vol4.css';
 
 /** Names follow the feature profiles of the stage40.3 K-Means run. */
-export const CLUSTER_NAMES = ['بازار کم‌رمق', 'روند پرشتاب', 'هم‌جهت و شفاف', 'اصلاح عمیق'];
+export const CLUSTER_NAMES = ['جهش پرانرژی', 'روند شفاف', 'اصلاح عمیق', 'بازار کم‌رمق'];
 
 const FEATURES: Record<string, [string, string]> = {
   crs_aligned: ['قدرت روند در جهت معامله', 'CRS aligned'],

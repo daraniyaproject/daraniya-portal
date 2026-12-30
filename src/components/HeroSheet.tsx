@@ -32,7 +32,7 @@ export function HeroSheet({
   const baseCapital = pv?.base_capital_usd ?? 2000;
   // Strongest winner/loser centroid pair of the audited clustering study.
   const cosVals = data?.results.analysis1_unsupervised.separate_winners_vs_losers?.centroid_max_cosine_sim;
-  const cosineFa = (cosVals?.length ? Math.max(...cosVals) : 0.955).toFixed(3).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]).replace('.', '٫');
+  const cosineFa = (cosVals?.length ? Math.max(...cosVals) : 0.889).toFixed(3).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]).replace('.', '٫');
 
   const twoYearLive =
     data?.vol3.windows['2Y_Common_2025_2026']?.engines?.['PORTFOLIO_4E_23ch'];

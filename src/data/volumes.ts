@@ -137,7 +137,7 @@ export const VOLUMES_METADATA: VolumeMetadata[] = [
     description:
       'کالبدشکافی خط‌کش‌های مشترک ATR، میانگین‌ها و Z-Score، و منطق ورود و خروج هر یک از چهار موتور زنده.',
     sceneCaption:
-      'هستهٔ محاسباتی یکپارچه: نرمال‌سازی ریسک با ATR و تبدیل ۱۹ ویژگی ساختاری به تصمیم‌های ورود و خروج دقیق.',
+      'هستهٔ محاسباتی یکپارچه: نرمال‌سازی ریسک با ATR و تبدیل شاخص‌های ساختاری بازار به تصمیم‌های ورود و خروج دقیق.',
     sculptureLegend: [
       {
         code: 'ATR',
@@ -215,42 +215,42 @@ export const VOLUMES_METADATA: VolumeMetadata[] = [
   {
     id: 'vol4',
     numberFa: 'جلد ۴',
-    dateLabel: '۸ دی ۱۴۰۵ · ۲۹ دسامبر ۲۰۲۶',
+    dateLabel: '۹ دی ۱۴۰۵ · ۳۰ دسامبر ۲۰۲۶',
     title: 'کالبدشکافی خوشه‌بندی موتور ۱',
     subtitle: 'پژوهش ۱٬۴۸۴ معامله و چهار خوشهٔ C0 تا C3',
     description:
       'راهنمای سادهٔ خوشه‌بندی ۱٬۴۸۴ معاملهٔ نسخهٔ stage40.3 و پاسخ این پرسش که آیا خوشهٔ سمیِ قابل‌حذف وجود دارد.',
     sceneCaption:
-      'تشریح چهار خوشهٔ آماری (C0–C3) در فضای PCA با شباهت کسینوسی ۰.۹۵۵ میان ساختار برد و باخت.',
+      'تشریح چهار خوشهٔ آماری مدل v1 (C0–C3) با ۱۴ ویژگی پاک‌شده در فضای PCA و شباهت کسینوسی ۰.۸۸۹ میان ساختار برد و باخت.',
     sculptureLegend: [
       {
         code: 'C0',
         label: 'خوشهٔ C0',
-        detail: 'بازار کم‌رمق · OOS PF 1.47',
+        detail: 'جهش پرانرژی · OOS PF 1.86',
         accentHex: LUXURY_PALETTE.iceCyan,
       },
       {
         code: 'C1',
         label: 'خوشهٔ C1',
-        detail: 'روند پرشتاب · OOS PF 2.37',
+        detail: 'روند شفاف · OOS PF 2.20',
         accentHex: LUXURY_PALETTE.emeraldJade,
       },
       {
         code: 'C2',
         label: 'خوشهٔ C2',
-        detail: 'هم‌جهت و شفاف · OOS PF 1.70',
+        detail: 'اصلاح عمیق · OOS PF 1.58',
         accentHex: LUXURY_PALETTE.champagneGold,
       },
       {
         code: 'C3',
         label: 'خوشهٔ C3',
-        detail: 'اصلاح عمیق · OOS PF 1.65',
+        detail: 'بازار کم‌رمق · OOS PF 1.37',
         accentHex: LUXURY_PALETTE.amethyst,
       },
     ],
     highlights: [
       { label: 'معاملات واقعی', value: '1,484', sublabel: '۸۳۴ آموزش + ۶۵۰ آزمون OOS' },
-      { label: 'شباهت کسینوسی', value: '0.955', sublabel: 'هم‌پوشانی ساختاری برد و باخت' },
+      { label: 'شباهت کسینوسی', value: '0.889', sublabel: 'هم‌پوشانی ساختاری برد و باخت' },
       { label: 'خوشهٔ سمی', value: '0', sublabel: 'هر ۴ خوشه در OOS سودده مانده‌اند' },
     ],
   },
