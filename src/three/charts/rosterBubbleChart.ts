@@ -366,11 +366,13 @@ export function createRosterBubbleBuilder(
       labelH * (narrow ? 2.6 : 2.4),
       -HALF - (narrow ? 2.2 : 2.0),
     ]);
-    // Return title sits above the top return tick so +500% is never covered.
+    // Return title sits just above the top end of its own upward axis
+    // (x = -HALF, z = HALF), above +500%, mirroring the drawdown title at the
+    // bottom end of the same vertical axis.
     title('بازده ساده', 'Net Return · Y', '#6ee7b7', 'rgba(16,185,129,0.95)', [
-      narrow ? -HALF + 1.3 : -HALF - 0.2,
+      -HALF - (narrow ? 0.3 : 0.2),
       HEIGHT + labelH * (narrow ? 3.3 : 1.9),
-      narrow ? HALF : -HALF,
+      HALF,
     ]);
     // Drawdown title sits at the bottom end of its own (downward) axis, past -25%.
     title('بیشترین افت سرمایه', 'Max Drawdown', '#fca5a5', 'rgba(248,113,113,0.85)', [
